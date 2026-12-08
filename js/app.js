@@ -2,7 +2,9 @@
 'use strict';
 (async () => {
   const { $ } = App;
-  for (const b of document.querySelectorAll('.rail button')) b.onclick = () => App.view.show(b.dataset.view);
+  for (const b of document.querySelectorAll('.rail button')) {
+    b.onclick = () => { if (b.dataset.view === 'live') App.live.showFavorites(!!b.dataset.favs); App.view.show(b.dataset.view); };
+  }
   App.on('loading', (name) => { if (!App.player.item) App.player.status(`"${name}" yükleniyor…`); });
   App.on('data', (d) => {
     if (App.player.item) return;

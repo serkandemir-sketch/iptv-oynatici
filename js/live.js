@@ -26,7 +26,9 @@
         (g === ALL || g === HIST || (g === FAV ? App.favs.has(c) : c.group === g)) &&
         (!q || App.norm(c.name).includes(q)));
       spacer.style.height = this.items.length * ROW + 'px';
-      $('#liveCount').textContent = App.sources.data.live.length
+      $('#liveCount').textContent = g === FAV && !this.items.length && !q
+        ? 'Henüz favori kanalınız yok. Bir kanalı açıp oynatıcıdaki ☆ düğmesine basarak ekleyin.'
+        : App.sources.data.live.length
         ? `${this.items.length} / ${App.sources.data.live.length} kanal` : 'Henüz kanal yok. Ayarlar → Çalma listeleri bölümünden ekleyin.';
       this.draw();
     },
@@ -61,6 +63,19 @@
       if (y < list.scrollTop || y > list.scrollTop + list.clientHeight - ROW) list.scrollTop = y - list.clientHeight / 2;
       this.draw();
     },
+    /** Kenar menüsündeki "Favoriler" ve "Canlı TV" düğmeleri. */
+    showFavorites(on) {
+      if (on && group.value !== FAV) { App.prefs.set('liveGroupBeforeFav', group.value); group.value = FAV; }
+      else if (!on && group.value === FAV) group.value = App.prefs.get('liveGroupBeforeFav', ALL) === FAV ? ALL : App.prefs.get('liveGroupBeforeFav', ALL);
+      else return;
+      if (![...group.options].some((o) => o.value === group.value)) group.value = ALL;
+      App.prefs.set('liveGroup', group.value); list.scrollTop = 0; this.filter();
+    },
+    syncRail() {
+      const live = App.view.current === 'live', fav = live && group.value === FAV;
+      $('#railFavs').classList.toggle('active', fav);
+      $('#railLive').classList.toggle('active', live && !fav);
+    },
     jumpToNumber(n) {
       const i = this.items.findIndex((c) => Number(c.num) === n);
       if (i >= 0) { App.player.play(this.items[i]); this.reveal(i); }
@@ -73,13 +88,13 @@
     const r = e.target.closest('.row'); if (r) App.player.play(L.items[+r.dataset.i]);
   });
   search.addEventListener('input', App.debounce(() => L.filter(), 150));
-  group.addEventListener('change', () => { App.prefs.set('liveGroup', group.value); list.scrollTop = 0; L.filter(); });
+  group.addEventListener('change', () => { App.prefs.set('liveGroup', group.value); list.scrollTop = 0; L.filter(); L.syncRail(); });
 
-  App.on('data', () => { L.refreshGroups(); L.filter(); });
+  App.on('data', () => { L.refreshGroups(); L.filter(); L.syncRail(); });
   App.on('favs', () => L.filter());
   App.on('epg', () => L.draw());
   App.on('play', () => L.draw());
-  App.on('view', (v) => { if (v === 'live') requestAnimationFrame(() => L.draw()); });
+  App.on('view', (v) => { L.syncRail(); if (v === 'live') requestAnimationFrame(() => L.draw()); });
   window.addEventListener('resize', () => L.draw());
   setInterval(() => App.view.current === 'live' && L.draw(), 60000);
 
