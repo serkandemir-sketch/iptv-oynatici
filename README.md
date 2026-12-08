@@ -92,12 +92,9 @@ veren (CORS) yayınlar çalışır.
 ## Yeni sürüm yayınlama (geliştirici)
 
 1. `package.json` içindeki `version` değerini artırın (ör. `2.0.1`).
-2. Değişikliği gönderin ve aynı adla bir etiket oluşturun:
-   ```bash
-   git tag v2.0.1 && git push origin main v2.0.1
-   ```
-3. GitHub Actions, Windows kurulum dosyasını derleyip **Releases** sayfasında yayınlar.
-   Kurulu programlar yeni sürümü kendileri bulur.
+2. Değişikliği `main` dalına gönderin.
+3. GitHub Actions, Windows kurulum dosyasını derler, `v2.0.1` etiketini oluşturur ve
+   **Releases** sayfasında yayınlar. Kurulu programlar yeni sürümü kendileri bulur.
 
 Masaüstü uygulamasını geliştirme modunda açmak için: `npm install` ve ardından `npm run desktop`.
 
