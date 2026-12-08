@@ -13,6 +13,7 @@
     <button data-view="live" data-favs="1" id="railFavs" title="Yalnızca favori kanallar"><span>⭐</span>Favoriler</button>
     <button data-view="live" id="railLive"><span>📡</span>Canlı TV</button>
     <button data-view="guide"><span>🗓️</span>Rehber</button>
+    <button data-view="multi"><span>🔲</span>Çoklu ekran</button>
     <button data-view="movies"><span>🎬</span>Filmler</button>
     <button data-view="series"><span>🎞️</span>Diziler</button>
     <button data-view="sports"><span>⚽</span>Spor</button>
@@ -28,10 +29,14 @@
           <button class="cat" data-g="★ Favoriler"><span>⭐</span><b>Favoriler</b><i id="cntFav"></i></button>
           <button class="cat" data-g="🕘 Son izlenenler"><span>🕘</span><b>Son izlenenler</b><i id="cntHist"></i></button>
           <button class="cat" id="catRec"><span>⏺</span><b>Kayıtlar</b><i id="cntRec"></i></button>
+          <div id="catFolders"></div>
+          <button class="cat dim" id="catNewFolder"><span>＋</span><b>Klasör oluştur</b></button>
         </div>
         <div class="cats-head"><b>Kategoriler</b><i id="cntCats"></i></div>
         <input id="catSearch" type="search" placeholder="Kategori ara" autocomplete="off">
         <div id="catList" class="cat-list"></div>
+        <div class="cats-foot"><button class="cat dim" id="catHidden"><span>🙈</span><b>Gizlenenler</b><i id="cntHidden"></i></button>
+          <button class="cat dim" id="catLock" hidden><span>🔒</span><b>Kilidi aç</b></button></div>
       </aside>
       <div class="live-main">
         <div class="live-top">
@@ -41,6 +46,8 @@
         <div class="live-bottom">
           <div class="live-bar">
             <input id="liveSearch" type="search" placeholder="Kanal ara…  ( / )" autocomplete="off">
+            <div class="find"><input id="findInput" type="search" list="findHistory" placeholder="🔎 Yayın bul: formula, houston rockets, film…" autocomplete="off"><button class="btn primary" id="findBtn">Bul</button></div>
+            <datalist id="findHistory"></datalist>
             <select id="liveGroup" class="mobile-only"></select>
             <button class="btn" id="liveNow">Şimdi</button>
             <span id="liveCount" class="muted small"></span>
@@ -61,6 +68,19 @@
         <span id="guideStatus" class="muted small"></span>
       </div>
       <div id="guideScroll" class="guide-scroll"><div id="guideInner" class="guide-inner"></div></div>
+    </section>
+
+    <!-- ÇOKLU EKRAN -->
+    <section class="view" id="view-multi">
+      <div class="toolbar">
+        <h2>Çoklu ekran</h2>
+        <button class="btn" data-mv="2">2 ekran</button>
+        <button class="btn" data-mv="4">4 ekran</button>
+        <button class="btn" data-mv="6">6 ekran</button>
+        <button class="btn danger" id="mvClear">Hepsini kapat</button>
+        <span class="muted small">Sesi vermek için ekrana tıklayın, büyütmek için çift tıklayın. Sağlayıcınız aynı anda kaç bağlantıya izin veriyorsa o kadar ekran açılabilir.</span>
+      </div>
+      <div id="mvGrid" class="mv-grid"></div>
     </section>
 
     <!-- FİLMLER -->
@@ -131,6 +151,16 @@
         <pre id="diagText"></pre>
       </div>
     </div>
+    <div id="cuBar" class="cu-bar" hidden>
+      <span class="cu-tag">⟲ GEÇMİŞ YAYIN</span>
+      <button class="btn" data-j="-300" title="5 dakika geri">−5 dk</button>
+      <button class="btn" data-j="-30" title="30 saniye geri">−30 sn</button>
+      <input type="range" min="0" max="1" value="0" step="1000" title="İleri / geri sar">
+      <button class="btn" data-j="30" title="30 saniye ileri">+30 sn</button>
+      <button class="btn" data-j="300" title="5 dakika ileri">+5 dk</button>
+      <span class="cu-pos muted small"></span>
+      <button class="btn primary" data-j="live">● Canlıya dön</button>
+    </div>
     <div class="np">
       <img id="npLogo" alt="" hidden>
       <div class="np-text">
@@ -139,6 +169,8 @@
         <div class="progress"><i id="npProg"></i></div>
       </div>
       <div class="np-btns">
+        <button class="icon" id="btnBack" title="30 saniye geri sar" hidden>⏪</button>
+        <button class="btn live-btn" id="btnLive" title="Canlı yayına dön" hidden>● CANLI</button>
         <button class="icon" id="btnRec" title="Kaydet">⏺</button>
         <button class="icon" id="btnFav" title="Favori">☆</button>
         <button class="icon" id="btnSubs" title="Altyazı" hidden>CC</button>
@@ -156,9 +188,12 @@
   <script src="js/lib/hls.min.js"></script>
   <script src="js/lib/mpegts.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/lock.js"></script>
+  <script src="js/manage.js"></script>
   <script src="js/sources.js"></script>
   <script src="js/epg.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/catchup.js"></script>
   <script src="js/live.js"></script>
   <script src="js/guide.js"></script>
   <script src="js/vod.js"></script>
@@ -166,6 +201,8 @@
   <script src="js/downloads.js"></script>
   <script src="js/reminders.js"></script>
   <script src="js/themes.js"></script>
+  <script src="js/finder.js"></script>
+  <script src="js/multiview.js"></script>
   <script src="js/subtitles.js"></script>
   <script src="js/changelog.js"></script>
   <script src="js/settings.js"></script>

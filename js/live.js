@@ -24,16 +24,19 @@
     refreshGroups() {
       const counts = new Map();
       for (const c of App.sources.data.live) counts.set(c.group, (counts.get(c.group) || 0) + 1);
-      this.groups = [...counts];
-      const valid = [ALL, FAV, HIST, ...counts.keys()];
-      if (!valid.includes(this.group)) this.group = ALL;
-      groupSel.replaceChildren(...valid.map((g) => new Option(g, g)));
+      this.allGroups = [...counts.keys()];
+      const hidden = App.manage.hiddenGroups();
+      this.groups = App.manage.sortGroups([...counts].filter(([g]) => !hidden.has(g))); // kilitli kategoriler 🔒 ile görünür
+      const folders = App.manage.folders().map((f) => 'folder:' + f.id);
+      const valid = [ALL, FAV, HIST, ...folders, ...this.groups.map((x) => x[0])];
+      if (!valid.includes(this.group) || (App.lock.lockedGroup(this.group) && !App.lock.unlocked)) this.group = ALL;
+      groupSel.replaceChildren(...[ALL, FAV, HIST, ...this.groups.map((x) => x[0])].map((g) => new Option(g, g)));
       groupSel.value = this.group;
       this.drawCats();
     },
     drawCats() {
       const q = App.norm(catSearch.value);
-      const live = App.sources.data.live;
+      const live = App.sources.data.live.filter((c) => App.lock.visible(c) && App.manage.visible(c));
       $('#cntFav').textContent = live.filter((c) => App.favs.has(c)).length || '';
       $('#cntHist').textContent = App.prefs.get('history', []).length || '';
       $('#cntCats').textContent = (this.groups || []).length || '';
@@ -41,13 +44,23 @@
         el('b', {}, 'Tüm kanallar'), el('i', {}, live.length || ''))];
       for (const [g, n] of this.groups || []) {
         if (q && !App.norm(g).includes(q)) continue;
-        rows.push(el('button', { class: 'cat' + (this.group === g ? ' active' : ''), 'data-g': g, title: g }, el('b', {}, g), el('i', {}, n)));
+        const locked = App.lock.lockedGroup(g) && !App.lock.unlocked;
+        rows.push(el('button', { class: 'cat' + (this.group === g ? ' active' : '') + (locked ? ' locked' : ''), 'data-g': g, title: g },
+          el('b', {}, (locked ? '🔒 ' : '') + g), el('i', {}, locked ? '' : n)));
       }
       catList.replaceChildren(...rows);
+      $('#catFolders').replaceChildren(...App.manage.folders().map((f) => el('button', { class: 'cat' + (this.group === 'folder:' + f.id ? ' active' : ''), 'data-g': 'folder:' + f.id, 'data-folder': f.id },
+        el('span', {}, '📁'), el('b', {}, f.name), el('i', {}, f.keys.length || ''))));
       for (const b of document.querySelectorAll('.cats-quick .cat[data-g]')) b.classList.toggle('active', b.dataset.g === this.group);
+      const nh = App.manage.hiddenGroups().size + App.manage.hiddenCh().size;
+      $('#cntHidden').textContent = nh || ''; $('#catHidden').hidden = !nh;
+      $('#catLock').hidden = !App.lock.on;
+      $('#catLock').querySelector('b').textContent = App.lock.unlocked ? 'Kilitle' : 'Kilidi aç';
+      $('#catLock').querySelector('span').textContent = App.lock.unlocked ? '🔓' : '🔒';
     },
-    setGroup(g) {
+    async setGroup(g) {
       if (g === this.group) return;
+      if (App.lock.lockedGroup(g) && !App.lock.unlocked && !(await App.lock.ask(g))) return;
       this.group = g; groupSel.value = g;
       App.prefs.set('liveGroup', g); list.scrollTop = 0;
       this.drawCats(); this.filter(); this.syncRail();
@@ -58,8 +71,9 @@
       const q = App.norm(search.value), g = this.group;
       let src = App.sources.data.live;
       if (g === HIST) src = App.prefs.get('history', []).map((u) => this.byUrl(u)).filter(Boolean);
-      this.items = src.filter((c) =>
-        (g === ALL || g === HIST || (g === FAV ? App.favs.has(c) : c.group === g)) &&
+      const folder = g.startsWith('folder:') && new Set(App.manage.folderItems(g.slice(7)));
+      this.items = src.filter((c) => App.lock.visible(c) && (folder || App.manage.visible(c)) &&
+        (g === ALL || g === HIST || (folder ? folder.has(c) : g === FAV ? App.favs.has(c) : c.group === g)) &&
         (!q || App.norm(c.name).includes(q)));
       hasEpg = this.items.some((c) => App.epg.progs(c).length);
       start = Math.floor((Date.now() - 2 * H) / H) * H;
@@ -89,7 +103,7 @@
       const from = Math.max(0, Math.floor(top / ROW) - 4), to = Math.min(this.items.length, Math.ceil((top + h) / ROW) + 4);
       if (!force && drawn === from + ':' + to) return;
       drawn = from + ':' + to;
-      const cur = App.player.item && App.player.item.url, now = Date.now(), end = start + HOURS * H;
+      const pi = App.player.item, cur = pi && (pi.arc ? pi.arc.ch.url : pi.url), now = Date.now(), end = start + HOURS * H;
       const rows = [];
       for (let i = from; i < to; i++) {
         const c = this.items[i], fav = App.favs.has(c);
@@ -100,12 +114,13 @@
             App.logo(c.logo, c.name),
             el('div', { class: 'row-text', title: c.name }, el('b', {}, c.name), !hasEpg && p && el('small', {}, `${App.fmtTime(p.s)} ${p.t}`)),
             ...tags(c.name).filter((t) => t !== 'RAW').slice(0, 1).map((t) => el('span', { class: 'tag' }, t)),
-            el('button', { class: 'heart' + (fav ? ' on' : ''), title: fav ? 'Favorilerden çıkar' : 'Favorilere ekle', 'data-fav': i }, fav ? '♥' : '♡')));
+            el('button', { class: 'heart' + (fav ? ' on' : ''), title: fav ? 'Favorilerden çıkar' : 'Favorilere ekle', 'data-fav': i }, fav ? '♥' : '♡'),
+            el('button', { class: 'more', title: 'Diğer işlemler (sağ tık)', 'data-more': i }, '⋯')));
         if (hasEpg) for (const q of App.epg.progs(c)) {
           if (q.e <= start || q.s >= end) continue;
           const l = x(Math.max(q.s, start)), w = Math.max(4, x(Math.min(q.e, end)) - l);
           const live = q.s <= now && q.e > now;
-          row.append(el('div', { class: 'lt-prog' + (live ? ' live' : q.e <= now ? ' past' : ''), style: `left:${l}px;width:${w - 2}px`, title: q.t, 'data-p': q.s },
+          row.append(el('div', { class: 'lt-prog' + (live ? ' live' : q.e <= now ? ' past' : '') + (q.s < now && App.catchup.can(c, q) ? ' cu' : ''), style: `left:${l}px;width:${w - 2}px`, title: q.t, 'data-p': q.s },
             App.reminders.has(c, q) && el('span', { class: 'bell' }, App.reminders.has(c, q) === 'record' ? '⏺' : '🔔'),
             el('b', {}, (live ? '▸ ' : '') + q.t), el('small', {}, `${App.fmtTime(q.s)} – ${App.fmtTime(q.e)}`)));
         }
@@ -143,7 +158,7 @@
 
     /* ---------- Oynatıcının yanındaki yayın bilgisi ---------- */
     drawInfo() {
-      const c = App.player.item;
+      const it = App.player.item, c = it && it.arc ? it.arc.ch : it;
       if (!c || c.kind !== 'live') {
         info.replaceChildren(el('div', { class: 'li-empty' }, App.sources.data.live.length
           ? 'İzlemek için aşağıdan bir kanal seçin.' : 'Başlamak için Ayarlar → Çalma listeleri bölümünden listenizi ekleyin.'));
@@ -174,7 +189,8 @@
       }
       parts.push(el('div', { class: 'li-actions' },
         el('button', { class: 'btn rec' + (rec ? ' on' : ''), onclick: () => $('#btnRec').click() }, rec ? '■ Kaydı durdur' : '● Kaydet'),
-        p && el('button', { class: 'btn', onclick: () => App.reminders.add(c, p, 'record') }, '⏺ Program bitene kadar kaydet')));
+        p && el('button', { class: 'btn', onclick: () => App.reminders.add(c, p, 'record') }, '⏺ Program bitene kadar kaydet'),
+        p && App.catchup.can(c, p) && el('button', { class: 'btn', title: 'Yayındaki programı arşivden baştan izle', onclick: () => App.catchup.play(c, p) }, '⏮ Baştan izle')));
       if (upcoming.length) {
         parts.push(el('div', { class: 'li-label' }, 'SIRADAKİ PROGRAMLAR'),
           el('div', { class: 'li-next' }, ...upcoming.map((q) => {
@@ -193,6 +209,8 @@
   let raf = 0;
   list.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => L.draw(false)); });
   list.addEventListener('click', (e) => {
+    const more = e.target.closest('[data-more]');
+    if (more) { const r = more.getBoundingClientRect(); App.manage.channelMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom }, L.items[+more.dataset.more]); e.stopPropagation(); return; }
     const heart = e.target.closest('[data-fav]');
     if (heart) { App.favs.toggle(L.items[+heart.dataset.fav]); return; }
     const row = e.target.closest('.lt-row'); if (!row) return;
@@ -201,10 +219,21 @@
     if (pe) {
       const q = App.epg.progs(c).find((x) => x.s === +pe.dataset.p);
       if (q && q.s > Date.now()) return App.guide.show(c, q); // ileri tarihli program: hatırlatıcı / kayıt penceresi
+      if (q && q.e <= Date.now() && App.catchup.can(c, q)) return App.catchup.play(c, q); // geçmiş program: arşivden izle
     }
     App.player.play(c);
   });
   catList.addEventListener('click', (e) => { const b = e.target.closest('.cat'); if (b) L.setGroup(b.dataset.g); });
+  list.addEventListener('contextmenu', (e) => { const row = e.target.closest('.lt-row'); if (row) App.manage.channelMenu(e, L.items[+row.dataset.i]); });
+  catList.addEventListener('contextmenu', (e) => { const b = e.target.closest('.cat'); if (b && b.dataset.g !== ALL) App.manage.groupMenu(e, b.dataset.g, (L.groups || []).map((x) => x[0])); });
+  $('#catFolders').addEventListener('click', (e) => { const b = e.target.closest('.cat'); if (b) L.setGroup(b.dataset.g); });
+  $('#catFolders').addEventListener('contextmenu', (e) => { const b = e.target.closest('.cat'); if (b) App.manage.folderMenu(e, b.dataset.folder); });
+  $('#catNewFolder').onclick = () => App.manage.newFolder();
+  $('#catHidden').onclick = () => App.manage.showHidden();
+  $('#catLock').onclick = () => (App.lock.unlocked ? App.lock.relock() : App.lock.ask('Kilitli kategoriler'));
+  const regroup = () => { L.refreshGroups(); L.filter(); L.drawInfo(); };
+  App.on('manage', regroup);
+  App.on('lock', regroup);
   for (const b of document.querySelectorAll('.cats-quick .cat[data-g]')) b.onclick = () => L.setGroup(b.dataset.g);
   $('#catRec').onclick = () => App.view.show('downloads');
   catSearch.addEventListener('input', App.debounce(() => L.drawCats(), 120));

@@ -13,13 +13,14 @@
   /** M3U metnini kanal / film / dizi listelerine ayırır. */
   function fromM3U(text) {
     const live = [], movies = [], seriesMap = new Map();
-    let epgUrl = '', info = null, n = 0;
+    let epgUrl = '', info = null, n = 0, head = { type: '', src: '', days: 0 };
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim();
       if (!line) continue;
       if (line.startsWith('#EXTM3U')) {
         const { attrs } = parseAttrs(line);
         epgUrl = (attrs['url-tvg'] || attrs['x-tvg-url'] || '').split(',')[0].trim();
+        head = { type: (attrs.catchup || '').toLowerCase(), src: attrs['catchup-source'] || '', days: Number(attrs['catchup-days']) || 0 };
       } else if (line.startsWith('#EXTINF')) {
         const { attrs, end } = parseAttrs(line);
         const comma = line.indexOf(',', end || line.indexOf(':'));
@@ -27,6 +28,8 @@
           name: (comma >= 0 ? line.slice(comma + 1) : '').trim() || attrs['tvg-name'] || '',
           logo: attrs['tvg-logo'] || '', group: attrs['group-title'] || '',
           epgId: attrs['tvg-id'] || '', type: (attrs['tvg-type'] || attrs.type || '').toLowerCase(),
+          cuType: (attrs.catchup || attrs['catchup-type'] || '').toLowerCase(), cuSrc: attrs['catchup-source'] || '',
+          cuDays: Number(attrs['catchup-days'] || attrs.timeshift || attrs['tvg-rec']) || 0,
         };
       } else if (line.startsWith('#EXTGRP:') && info) {
         info.group ||= line.slice(8).trim();
@@ -56,8 +59,10 @@
           movies.push({ kind: 'movie', id: 'mm:' + line, name: it.name, url: line, poster: it.logo,
             group: it.group, year: y ? y[0].slice(1, 5) : '' });
         } else {
+          const cuType = it.cuType || head.type, cuDays = it.cuDays || head.days;
           live.push({ kind: 'live', id: 'ml:' + line, name: it.name, url: line, logo: it.logo,
-            group: it.group, epgId: it.epgId, num: ++n });
+            group: it.group, epgId: it.epgId, num: ++n,
+            cu: (cuType || cuDays) ? { type: cuType || 'xc', src: it.cuSrc || head.src, days: cuDays || 3 } : undefined });
         }
       }
     }
@@ -85,11 +90,13 @@
     ]);
     const cats = (c) => Object.fromEntries(c.map((k) => [String(k.category_id), k.category_name]));
     const lC = cats(lc), vC = cats(vc), sC = cats(sc);
+    const tz = (info.server_info && info.server_info.timezone) || 'UTC'; // geçmiş yayın adresleri sunucu saatine göre
     const fmt = App.prefs.get('xtFormat', 'm3u8'), alt = fmt === 'm3u8' ? 'ts' : 'm3u8';
     const live = ls.map((s, i) => ({
       kind: 'live', id: 'xl:' + s.stream_id, name: s.name || '', logo: s.stream_icon || '',
       group: lC[String(s.category_id)] || 'Diğer', epgId: s.epg_channel_id || '', num: Number(s.num) || i + 1,
       url: `${x.base}/live/${x.u}/${x.p}/${s.stream_id}.${fmt}`,
+      cu: Number(s.tv_archive) ? { type: 'xc', days: Number(s.tv_archive_duration) || 3, xc: { base: x.base, u: x.u, p: x.p, id: s.stream_id, tz: tz } } : undefined,
       alts: [`${x.base}/live/${x.u}/${x.p}/${s.stream_id}.${alt}`],
     }));
     const movies = vs.map((v) => ({
@@ -149,6 +156,7 @@
       });
     },
     use(list, data) {
+      App.manage.apply(data);
       this.active = list; this.data = data;
       if (list) App.prefs.set('activeList', list.id);
       App.emit('data', data);

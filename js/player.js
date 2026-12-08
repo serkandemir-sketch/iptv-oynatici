@@ -67,7 +67,7 @@
       App.emit('play', item);
 
       // Canlı yayınlarda FFmpeg motoru: tek bağlantı, kopmada sessiz yeniden bağlanma, her biçim.
-      if (isLive && !item.local && App.net.useProxy && App.net.ffmpeg) {
+      if ((isLive || item.kind === 'catchup') && !item.local && App.net.useProxy && App.net.ffmpeg) {
         const urls = [item.url, ...(item.alts || [])];
         this.attempts = urls.map((url) => ({ url, engine: 'ffmpeg' }));
         for (const url of urls) for (const engine of this.enginesFor(url, item)) this.attempts.push({ url, engine });
@@ -135,13 +135,15 @@
       this.status(this.idx ? 'Başka bir yöntemle deneniyor…' : 'Yükleniyor…');
       if (a.engine === 'ffmpeg') {
         const ua = App.prefs.get('userAgent', '');
-        const live = new URL('live?url=' + encodeURIComponent(a.url) + (ua ? '&ua=' + encodeURIComponent(ua) : ''), location.href).href;
+        const live = new URL('live?url=' + encodeURIComponent(a.url) + (ua ? '&ua=' + encodeURIComponent(ua) : '') +
+          (this.item.kind === 'catchup' ? '&once=1' : ''), location.href).href;
         const m = (this.mts = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: live }, {
           enableWorker: true, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 128 * 1024,
-          autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 60, autoCleanupMinBackwardDuration: 30,
+          // Geri sarma için izlenen kısmın 15 dakikası tutulur (tarayıcının bellek sınırı kadar)
+          autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 900, autoCleanupMinBackwardDuration: 600,
           fixAudioTimestampGap: true,
-          // Canlı kalma: geride kalırsa atlamak yerine hafifçe hızlanarak yetişir (arabelleği boşaltmaz)
-          liveSync: true, liveSyncMaxLatency: 8, liveSyncTargetLatency: 3, liveSyncPlaybackRate: 1.1,
+          // Canlıya yetişme aşağıda elle yapılır: kullanıcı durdurduysa veya geri sardıysa hızlanmaz
+          liveSync: false,
         }));
         m.on(mpegts.Events.ERROR, (type, detail, info) => {
           if (!mine()) return;
@@ -151,6 +153,7 @@
         m.on(mpegts.Events.LOADING_COMPLETE, () => {
           if (!mine()) return;
           this.note('Yayın akışı sona erdi');
+          if (this.item.kind === 'catchup' && this.started) return; // geçmiş yayın bitti: arabellekteki kısım oynamaya devam eder
           this.started ? this.reconnect() : this.fail();
         });
         m.attachMediaElement(video); m.load();
@@ -274,6 +277,39 @@
     },
     resumeFrom(it) { const p = App.prefs.get('progress', {})[it.url]; return p ? p.t : 0; },
   });
+
+  /* ---------- Canlı yayını durdur / geri sar (zaman kaydırma) ----------
+   * Durdurulan veya geri sarılan canlı yayın kaldığı yerden devam eder; "CANLI" ile en güncel ana dönülür.
+   * Kullanıcı geride değilse oynatıcı canlıya yakın kalmak için gerektiğinde hafifçe hızlanır. */
+  const TS = { behind: false };
+  const liveEdge = () => (video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0);
+  const lag = () => Math.max(0, liveEdge() - video.currentTime);
+  const isLiveItem = () => P.item && P.item.kind === 'live' && P.started;
+  P.goLive = () => { if (!video.buffered.length) return; TS.behind = false; video.currentTime = Math.max(0, liveEdge() - 2); video.play().catch(() => {}); tsUi(); };
+  P.rewind = (sec) => {
+    if (!video.buffered.length) return;
+    const min = video.buffered.start(0) + 0.5;
+    video.currentTime = Math.max(min, video.currentTime - sec);
+    TS.behind = true; tsUi();
+  };
+  function tsUi() {
+    const live = isLiveItem();
+    $('#btnBack').hidden = $('#btnLive').hidden = !(P.item && P.item.kind === 'live');
+    const l = live ? lag() : 0;
+    if (TS.behind && l < 4 && !video.paused) TS.behind = false;
+    $('#btnLive').classList.toggle('behind', TS.behind);
+    $('#btnLive').textContent = TS.behind ? `● CANLI  −${App.fmtDur(l)}` : '● CANLI';
+  }
+  video.addEventListener('pause', () => { if (isLiveItem()) { TS.behind = true; tsUi(); } });
+  setInterval(() => {
+    if (!isLiveItem() || video.paused) return;
+    if (!TS.behind) video.playbackRate = lag() > 8 ? 1.1 : lag() < 3 ? 1 : video.playbackRate;
+    else video.playbackRate = 1;
+    tsUi();
+  }, 1000);
+  App.on('play', () => { TS.behind = false; video.playbackRate = 1; tsUi(); });
+  $('#btnBack').onclick = () => P.rewind(30);
+  $('#btnLive').onclick = () => P.goLive();
 
   /* ---------- Video olayları ---------- */
   video.addEventListener('playing', () => {

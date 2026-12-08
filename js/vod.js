@@ -26,7 +26,7 @@
 
     function groups() {
       const prev = group.value;
-      const gs = [...new Set(src().map((x) => x.group))].sort((a, b) => a.localeCompare(b, 'tr'));
+      const gs = [...new Set(src().filter((x) => App.lock.visible(x)).map((x) => x.group))].sort((a, b) => a.localeCompare(b, 'tr'));
       const head = kind === 'movie' ? [ALL, FAV, CONT] : [ALL, FAV];
       group.replaceChildren(...[...head, ...gs].map((g) => new Option(g, g)));
       group.value = [...group.options].some((o) => o.value === prev) ? prev : ALL;
@@ -34,7 +34,7 @@
     function filter() {
       const q = App.norm(search.value), g = group.value;
       const prog = App.prefs.get('progress', {});
-      items = src().filter((x) => (g === ALL || (g === FAV ? App.favs.has(x) : g === CONT ? prog[x.url] : x.group === g)) &&
+      items = src().filter((x) => App.lock.visible(x) && (g === ALL || (g === FAV ? App.favs.has(x) : g === CONT ? prog[x.url] : x.group === g)) &&
         (!q || App.norm(x.name).includes(q)));
       if (g === CONT) items.sort((a, b) => prog[b.url].at - prog[a.url].at);
       shown = PAGE;
@@ -56,6 +56,7 @@
     group.onchange = filter;
     search.oninput = App.debounce(filter, 200);
     App.on('data', () => { groups(); filter(); });
+    App.on('lock', () => { groups(); filter(); });
     App.on('favs', () => App.view.current === pre + (kind === 'movie' ? 's' : '') && filter());
     App.on('view', (v) => { if ((v === 'movies' && kind === 'movie') || (v === 'series' && kind === 'series')) filter(); });
   }
@@ -116,6 +117,8 @@
       lastWatched && el('div', { class: 'm-actions' }, el('button', { class: 'btn primary', onclick: () => playEp(lastWatched) }, `▶ Devam et: S${lastWatched.season} B${lastWatched.episode}`)),
       tabs, list].filter(Boolean));
   }
+
+  App.vod = { showMovie, showSeries };
 
   /* Dizi bölümü bitince sıradakini oynat */
   App.player.video.addEventListener('ended', () => {

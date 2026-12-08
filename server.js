@@ -174,16 +174,18 @@ const ffmpegPath = () => (FFMPEG === undefined ? (FFMPEG = findFfmpeg()) : FFMPE
 
 const liveLog = [];
 const logLive = (m) => { liveLog.unshift(new Date().toLocaleTimeString('tr-TR') + '  ' + m); liveLog.length = Math.min(liveLog.length, 30); };
-let current = null; // aynı anda tek canlı yayın: sağlayıcıların bağlantı sınırına takılmamak için
+// Her oynatıcı yuvasında tek yayın (ana oynatıcı 0, çoklu ekran 1–4): yuvada yeni yayın açılınca eskisi kapanır,
+// böylece sağlayıcının bağlantı sınırına takılmaz.
+const current = new Map();
 
-function live(target, ua, req, res) {
+function live(target, ua, req, res, { slot = '0', once = false } = {}) {
   let url;
   try { url = new URL(target); } catch { return fail(res, 400, 'Geçersiz adres'); }
   if (!/^https?:$/.test(url.protocol)) return fail(res, 400, 'Yalnızca http/https desteklenir');
   const bin = ffmpegPath();
   if (!bin) return fail(res, 501, 'FFmpeg bulunamadı');
 
-  const prev = current;
+  const prev = current.get(slot);
   if (prev) { logLive('Önceki yayın kapatıldı'); prev.kill(); }
 
   // Sağlayıcı bağlantıyı kapatırsa (bağlantı sınırı, zaman aşımı, sunucu yeniden başlatma) FFmpeg
@@ -207,8 +209,8 @@ function live(target, ua, req, res) {
 
   let stopped = false, ff = null, offset = 0, failures = 0, runs = 0;
   const session = { kill() { stopped = true; if (ff) { try { ff.kill('SIGKILL'); } catch {} } } };
-  current = session;
-  const finish = () => { session.kill(); if (current === session) current = null; if (!res.writableEnded) res.end(); };
+  current.set(slot, session);
+  const finish = () => { session.kill(); if (current.get(slot) === session) current.delete(slot); if (!res.writableEnded) res.end(); };
   res.on('close', finish);
 
   const run = () => {
@@ -237,6 +239,7 @@ function live(target, ua, req, res) {
     proc.on('close', (code) => {
       if (ff === proc) ff = null;
       if (stopped || res.destroyed) return;
+      if (once && bytes > 0) { logLive('Yayın sona erdi'); return finish(); } // geçmiş yayın: bitince yeniden başlatma
       if (bytes > 0) { failures = 0; offset += outTime + 0.1; } else failures++;
       logLive(`Sağlayıcı bağlantısı kapandı (kod ${code}${bytes ? ', ' + outTime.toFixed(0) + ' sn yayın' : ', veri gelmedi'})`);
       // Hiç veri alınamadıysa birkaç kez daha dene, sonra vazgeç (oynatıcı başka yöntem dener).
@@ -366,7 +369,8 @@ function createServer(root = ROOT) {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ ok: true, proxy: true, ffmpeg: !!ffmpegPath() }));
     }
-    if (u.pathname === '/live') return live(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', req, res);
+    if (u.pathname === '/live') return live(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', req, res,
+      { slot: (u.searchParams.get('slot') || '0').slice(0, 4), once: u.searchParams.get('once') === '1' });
     if (u.pathname === '/api/livelog') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(liveLog)); }
     if (u.pathname.startsWith('/api/subs/')) return subs(u, req, res);
     if (u.pathname === '/api/probe') return probe(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', res);

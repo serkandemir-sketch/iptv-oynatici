@@ -1,6 +1,14 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.1.0', [
+    'Yayın bul: kanal adında geçmese de içeriğe göre arama (ör. "formula", "houston rockets"); film ve diziler de dahil',
+    'Geçmiş yayın (catch-up): rehberde geçmiş programı arşivden izleme, yayındaki programı baştan izleme, ileri/geri sarma',
+    'Canlı yayını durdurma ve geri sarma; "CANLI" ile en güncel ana dönüş',
+    'Çoklu ekran: aynı anda 2, 4 veya 6 kanal',
+    'Ebeveyn kilidi: PIN ile kategori kilitleme, yetişkin içerikleri otomatik kilitleme',
+    'Kanal düzenleme: sağ tık ile yeniden adlandırma, gizleme, kategori sıralama ve favori klasörleri',
+  ]],
   ['2.0.5', [
     'Yeni canlı TV ekranı: solda kategoriler, üstte oynatıcı ve yanında yayın bilgisi, altta kanallar ve rehber yan yana',
     'Uzun kanal adları artık iki satıra sığıyor',

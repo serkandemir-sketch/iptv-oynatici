@@ -35,6 +35,7 @@
         } catch { return { id, name, events: [], error: true }; }
       }));
       loading = false;
+      if (off === 0) this.last = res; // "Yayın bul" için bugünün maçları
       this.render(res);
       const live = res.some((l) => l.events.some((e) => e.status.type.state === 'in'));
       const errs = res.filter((l) => l.error).length;

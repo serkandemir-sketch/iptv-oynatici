@@ -20,6 +20,12 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Film ve dizi indirme** | ⬇ ile indirin, **İndirilenler** bölümünden internetsiz izleyin veya bilgisayarınıza dosya olarak kaydedin. |
 | **Program hatırlatıcıları** | Rehberde programa tıklayıp 🔔 ile hatırlatıcı kurun; başlamadan önce bildirim gelir. |
 | **Altyazı** | Altyazısı olmayan film ve dizilerde OpenSubtitles.com üzerinde çevrim içi arama (ücretsiz API anahtarıyla) ve bilgisayardan `.srt` / `.vtt` yükleme. Zamanlama kaydırılabilir. |
+| **Yayın bul** | Kanal adında geçmese de içeriğe göre arama: "formula" yazınca F1 yarışını, "houston rockets" yazınca maçı veren kanalı bulur. |
+| **Geçmiş yayın** | Sağlayıcı arşiv sunuyorsa rehberdeki geçmiş programları izleme, yayındaki programı baştan başlatma, ileri/geri sarma. |
+| **Canlı yayını durdurma** | Durdurulan canlı yayın kaldığı yerden devam eder; geri sarılabilir, "CANLI" ile en güncel ana dönülür. |
+| **Çoklu ekran** | Aynı anda 2, 4 veya 6 kanal. |
+| **Ebeveyn kilidi** | PIN ile kategori kilitleme; yetişkin içerikler otomatik kilitlenir. |
+| **Kanal düzenleme** | Sağ tık ile yeniden adlandırma, gizleme, kategori sıralama ve favori klasörleri. |
 | **Sınırsız favori** | Kanal, film ve dizileri favorilere ekleyin. |
 | **Temalar** | 8 hazır tema (açık tema dahil) ve kendi renklerinizle **özel tema** oluşturma. |
 | **Diğer** | Son izlenenler, resim içinde resim, ayarları yedekleme/geri yükleme, mobil uyumlu arayüz. |

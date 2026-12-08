@@ -16,7 +16,7 @@
     const q = App.norm(search.value), g = group.value;
     const all = App.sources.data.live;
     const anyEpg = all.some((c) => App.epg.progs(c).length);
-    chans = all.filter((c) => (g === ALL || (g === FAV ? App.favs.has(c) : c.group === g)) &&
+    chans = all.filter((c) => App.lock.visible(c) && App.manage.visible(c) && (g === ALL || (g === FAV ? App.favs.has(c) : c.group === g)) &&
       (!q || App.norm(c.name).includes(q)) && (!anyEpg || App.epg.progs(c).length));
     const w = CHW + HOURS * HW;
     inner.style.width = w + 'px';
@@ -76,6 +76,8 @@
         p.d && el('p', {}, p.d),
         el('div', { class: 'm-actions' },
           (live || !future) && el('button', { class: 'btn primary', onclick: () => { App.modal.close(); App.player.play(ch); App.view.show('live'); } }, '▶ Kanalı aç'),
+          App.catchup.can(ch, p) && el('button', { class: 'btn primary', onclick: () => { App.modal.close(); App.catchup.play(ch, p); App.view.show('live'); } },
+            live ? '⏮ Baştan izle' : '⟲ Geçmiş yayını izle'),
           live && el('button', { class: 'btn', onclick: () => { App.modal.close(); App.reminders.add(ch, p, 'record'); } }, '⏺ Bitene kadar kaydet'),
           future && !r && el('button', { class: 'btn primary', onclick: () => { App.reminders.add(ch, p, 'remind'); App.modal.close(); } }, '🔔 Hatırlat'),
           future && !r && el('button', { class: 'btn', onclick: () => { App.reminders.add(ch, p, 'record'); App.modal.close(); } }, '⏺ Zamanlı kaydet'),
@@ -101,6 +103,8 @@
   App.on('data', () => { G.refreshGroups(); mark(); });
   App.on('epg', mark);
   App.on('favs', mark);
+  App.on('lock', mark);
+  App.on('manage', mark);
   App.on('reminders', () => App.view.current === 'guide' && draw());
   App.on('epg-status', (s) => { $('#guideStatus').textContent = s; });
   App.on('view', (v) => { if (v === 'guide') { if (dirty) build(); else draw(); requestAnimationFrame(() => G.jumpNow()); } });
