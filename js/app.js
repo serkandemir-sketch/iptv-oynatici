@@ -12,6 +12,22 @@
     else if (d.live.length) App.player.status(`${d.live.length} kanal hazır. İzlemek için bir kanal seçin.`);
   });
 
+  // Masaüstü uygulaması: sürüm bilgisi ve otomatik güncelleme
+  App.update = { status: 'idle' };
+  if (window.desktop) {
+    App.appVersion = await window.desktop.version();
+    let announced = '';
+    const onUpd = (u) => {
+      App.update = u; App.emit('update', u);
+      if (u.status === 'ready' && announced !== u.version) {
+        announced = u.version;
+        App.toast(`Yeni sürüm ${u.version} indirildi.`, { action: 'Yeniden başlat', timeout: 0, onAction: () => window.desktop.installUpdate() });
+      }
+    };
+    window.desktop.onUpdate(onUpd);
+    onUpd(await window.desktop.updateState());
+  }
+
   await App.net.detect();
   App.view.show(App.prefs.get('view', 'live'));
   await App.sources.init();

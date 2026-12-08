@@ -101,11 +101,11 @@ function fail(res, code, msg) {
   res.end(msg);
 }
 
-function serveStatic(pathname, res) {
+function serveStatic(pathname, res, root = ROOT) {
   let rel = decodeURIComponent(pathname);
   if (rel.endsWith('/')) rel += 'index.html';
-  const file = path.normalize(path.join(ROOT, rel));
-  if (!file.startsWith(ROOT + path.sep) || /[\\/]\./.test(rel)) return fail(res, 403, 'Yasak');
+  const file = path.normalize(path.join(root, rel));
+  if (!file.startsWith(root + path.sep) || /[\\/]\./.test(rel)) return fail(res, 403, 'Yasak');
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return fail(res, 404, 'Bulunamadı');
     res.writeHead(200, {
@@ -116,17 +116,26 @@ function serveStatic(pathname, res) {
   });
 }
 
-http.createServer((req, res) => {
-  const u = new URL(req.url, 'http://localhost');
-  if (u.pathname === '/api/ping') {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, proxy: true }));
-  }
-  if (u.pathname === '/proxy') return proxy(u.searchParams.get('url') || '', req, res, u.searchParams.get('ua') || '');
-  if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'İzin verilmiyor');
-  serveStatic(u.pathname, res);
-}).listen(PORT, HOST, () => {
-  const shown = HOST === '0.0.0.0' ? 'localhost' : HOST;
-  console.log(`IPTV Oynatıcı çalışıyor:  http://${shown}:${PORT}`);
-  if (HOST === '0.0.0.0') console.log('Ağdaki diğer cihazlar bu bilgisayarın IP adresiyle bağlanabilir.');
-});
+/** Uygulama sunucusunu oluşturur (masaüstü sürümü de bunu kullanır). */
+function createServer(root = ROOT) {
+  return http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://localhost');
+    if (u.pathname === '/api/ping') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ ok: true, proxy: true }));
+    }
+    if (u.pathname === '/proxy') return proxy(u.searchParams.get('url') || '', req, res, u.searchParams.get('ua') || '');
+    if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'İzin verilmiyor');
+    serveStatic(u.pathname, res, root);
+  });
+}
+
+module.exports = { createServer };
+
+if (require.main === module) {
+  createServer().listen(PORT, HOST, () => {
+    const shown = HOST === '0.0.0.0' ? 'localhost' : HOST;
+    console.log(`IPTV Oynatıcı çalışıyor:  http://${shown}:${PORT}`);
+    if (HOST === '0.0.0.0') console.log('Ağdaki diğer cihazlar bu bilgisayarın IP adresiyle bağlanabilir.');
+  });
+}

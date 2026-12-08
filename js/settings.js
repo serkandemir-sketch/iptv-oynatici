@@ -149,8 +149,13 @@
   }
 
   function aboutPanel() {
+    const upd = window.desktop && el('div', { class: 'line' },
+      el('div', { class: 'row-text' }, el('b', {}, 'Güncellemeler'), el('small', { id: 'updText' }, updateText(App.update))),
+      el('button', { class: 'btn', id: 'updBtn', onclick: () => (App.update.status === 'ready' ? window.desktop.installUpdate() : window.desktop.checkUpdate()) },
+        App.update.status === 'ready' ? 'Yeniden başlat ve güncelle' : 'Güncellemeleri denetle'));
     return panel('Hakkında',
-      el('p', {}, `IPTV Oynatıcı ${VERSION} · Açık kaynak (MIT Lisansı).`),
+      el('p', {}, `IPTV Oynatıcı ${App.appVersion || VERSION} · Açık kaynak (MIT Lisansı).`),
+      upd,
       el('p', { class: 'muted small' }, 'Bu program yalnızca bir oynatıcıdır ve içinde yayın bulunmaz. Yalnızca izleme hakkınız olan yayınları kullanın.'),
       el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0).'));
   }
@@ -162,6 +167,23 @@
       playbackPanel(), notifPanel(), sportsPanel(), backupPanel(), aboutPanel());
     $('#view-settings').scrollTop = y;
   }
+  function updateText(u) {
+    return ({
+      idle: 'Program açılışta ve birkaç saatte bir yeni sürüm olup olmadığını kendisi denetler.',
+      checking: 'Yeni sürüm denetleniyor…',
+      latest: 'En güncel sürümü kullanıyorsunuz.',
+      downloading: `Yeni sürüm ${u.version || ''} indiriliyor… %${u.percent || 0}`,
+      ready: `Yeni sürüm ${u.version || ''} hazır. Uygulamak için yeniden başlatın.`,
+      error: 'Güncelleme denetlenemedi: ' + (u.message || 'bağlantı hatası'),
+      dev: 'Geliştirme modunda güncelleme yapılmaz.',
+    })[u.status] || '';
+  }
+  App.on('update', (u) => {
+    const t = $('#updText'), b = $('#updBtn');
+    if (t) t.textContent = updateText(u);
+    if (b) b.textContent = u.status === 'ready' ? 'Yeniden başlat ve güncelle' : 'Güncellemeleri denetle';
+  });
+
   App.settings = { render };
   App.on('view', (v) => v === 'settings' && render());
   App.on('lists', render);

@@ -26,7 +26,25 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 **Klavye / kumanda:** ↑/↓ veya CH+/CH− kanal değiştirir · rakamlarla kanal numarasına
 gidilir · `F` tam ekran · `M` sessiz · `Boşluk` duraklat · `R` kaydet · `/` kanal ara · `Esc` sinema modundan çık.
 
-## Kurulum ve çalıştırma
+## Windows'a kurulum (önerilen)
+
+1. **[Releases](https://github.com/serkandemir-sketch/iptv-oynatici/releases/latest)** sayfasından
+   `IPTV-Oynatici-Kurulum-x.x.x.exe` dosyasını indirin.
+2. Çift tıklayıp kurun. Masaüstüne ve Başlat menüsüne kısayol eklenir.
+3. Programı açın ve **Ayarlar → Çalma listeleri** bölümünden listenizi ekleyin.
+
+Node.js veya başka bir şey kurmanız gerekmez.
+
+> **"Windows bilgisayarınızı korudu" uyarısı çıkarsa:** Uygulama ücretli bir dijital imza ile
+> imzalanmadığı için Windows bu uyarıyı gösterir. **Ek bilgi → Yine de çalıştır** ile devam edebilirsiniz.
+
+### Otomatik güncelleme
+
+Program açılışta ve birkaç saatte bir yeni sürüm olup olmadığını denetler. Yeni sürümü arka planda
+indirir ve **"Yeniden başlat"** ile uygular. Elle denetlemek için: **Ayarlar → Hakkında → Güncellemeleri denetle**.
+Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
+
+## Node.js ile çalıştırma (Windows dışı sistemler veya geliştirme için)
 
 1. [Node.js](https://nodejs.org) kurun (sürüm 18 veya üzeri). Başka bir paket gerekmez.
 2. Bu klasörde:
@@ -71,6 +89,18 @@ veren (CORS) yayınlar çalışır.
 - **Canlı skorlar** ESPN'in herkese açık skor verisinden alınır; bu resmî bir API değildir ve ileride değişebilir.
 - Bazı IPTV sağlayıcıları belirli bir oynatıcı kimliği ister. Gerekirse **Ayarlar → Oynatma ve bağlantı** bölümünden User-Agent girebilirsiniz.
 
+## Yeni sürüm yayınlama (geliştirici)
+
+1. `package.json` içindeki `version` değerini artırın (ör. `2.0.1`).
+2. Değişikliği gönderin ve aynı adla bir etiket oluşturun:
+   ```bash
+   git tag v2.0.1 && git push origin main v2.0.1
+   ```
+3. GitHub Actions, Windows kurulum dosyasını derleyip **Releases** sayfasında yayınlar.
+   Kurulu programlar yeni sürümü kendileri bulur.
+
+Masaüstü uygulamasını geliştirme modunda açmak için: `npm install` ve ardından `npm run desktop`.
+
 ## Proje yapısı
 
 ```
@@ -91,6 +121,9 @@ js/settings.js    Ayarlar
 js/app.js         Başlangıç
 js/lib/           hls.js ve mpegts.js (Apache 2.0)
 server.js         Yerel sunucu (ek paket gerektirmez)
+desktop/          Windows masaüstü uygulaması (Electron) ve otomatik güncelleme
+build/icon.png    Uygulama simgesi
+.github/workflows Kurulum dosyasını derleyip yayınlayan GitHub ayarı
 ```
 
 ## Lisans

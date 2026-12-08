@@ -1,13 +1,78 @@
 {
   "name": "iptv-oynatici",
+  "productName": "IPTV Oynatıcı",
   "version": "2.0.0",
-  "description": "Açık kaynaklı, tarayıcı tabanlı IPTV oynatıcı",
+  "description": "Açık kaynaklı IPTV oynatıcı",
+  "author": "MarcoPaşa",
   "license": "MIT",
-  "private": true,
+  "homepage": "https://github.com/serkandemir-sketch/iptv-oynatici",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/serkandemir-sketch/iptv-oynatici.git"
+  },
+  "main": "desktop/main.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "desktop": "electron .",
+    "dist": "electron-builder --win --publish never"
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.marcopasa.iptvoynatici",
+    "productName": "IPTV Oynatıcı",
+    "copyright": "Copyright © 2026 MarcoPaşa",
+    "artifactName": "IPTV-Oynatici-Kurulum-${version}.${ext}",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "css/**",
+      "js/**",
+      "server.js",
+      "desktop/**",
+      "build/icon.png",
+      "LICENSE",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "IPTV Oynatıcı",
+      "installerLanguages": ["tr_TR"],
+      "language": "1055",
+      "license": "LICENSE",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "serkandemir-sketch",
+        "repo": "iptv-oynatici",
+        "releaseType": "release"
+      }
+    ]
   }
 }
