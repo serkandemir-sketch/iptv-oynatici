@@ -16,6 +16,8 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
+const { spawn, spawnSync } = require('child_process');
+
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = __dirname;
@@ -135,6 +137,101 @@ function probe(target, ua, res, hops = 0) {
   up.on('error', (e) => done({ ok: false, error: e.message }));
 }
 
+/* ---------- FFmpeg canlı yayın motoru ----------
+ * Canlı yayını FFmpeg okur ve tarayıcıya temiz, kesintisiz bir MPEG-TS akışı olarak verir:
+ *  - sağlayıcıya tek bağlantı açılır; bağlantı koparsa sessizce yeniden bağlanılır, görüntü kesilmez,
+ *  - HLS / TS / uzantısız fark etmez, türü FFmpeg kendisi anlar,
+ *  - ses her zaman AAC'ye çevrilir (AC-3, MP2 gibi tarayıcının çalamadığı biçimler sorun olmaz),
+ *  - görüntü yeniden kodlanmaz (işlemciyi yormaz).
+ */
+function findFfmpeg() {
+  const ok = (p) => { try { return p && spawnSync(p, ['-version'], { timeout: 5000 }).status === 0; } catch { return false; } };
+  if (process.env.FFMPEG_PATH && ok(process.env.FFMPEG_PATH)) return process.env.FFMPEG_PATH;
+  try {
+    let p = require('ffmpeg-static');
+    if (p) { p = p.replace('app.asar', 'app.asar.unpacked'); if (ok(p)) return p; }
+  } catch {}
+  return ok('ffmpeg') ? 'ffmpeg' : '';
+}
+let FFMPEG; // ilk kullanımda aranır
+const ffmpegPath = () => (FFMPEG === undefined ? (FFMPEG = findFfmpeg()) : FFMPEG);
+
+const liveLog = [];
+const logLive = (m) => { liveLog.unshift(new Date().toLocaleTimeString('tr-TR') + '  ' + m); liveLog.length = Math.min(liveLog.length, 30); };
+let current = null; // aynı anda tek canlı yayın: sağlayıcıların bağlantı sınırına takılmamak için
+
+function live(target, ua, req, res) {
+  let url;
+  try { url = new URL(target); } catch { return fail(res, 400, 'Geçersiz adres'); }
+  if (!/^https?:$/.test(url.protocol)) return fail(res, 400, 'Yalnızca http/https desteklenir');
+  const bin = ffmpegPath();
+  if (!bin) return fail(res, 501, 'FFmpeg bulunamadı');
+
+  const prev = current;
+  if (prev) { logLive('Önceki yayın kapatıldı'); prev.kill(); }
+
+  // Sağlayıcı bağlantıyı kapatırsa (bağlantı sınırı, zaman aşımı, sunucu yeniden başlatma) FFmpeg
+  // yeniden başlatılır ve tarayıcıya giden akış hiç kesilmeden devam eder. Zaman damgaları kaldığı
+  // yerden sürdürülür, böylece oynatıcı yeniden bağlanıldığını fark etmez.
+  const argsFor = (offset) => [
+    '-hide_banner', '-loglevel', 'warning', '-nostdin', '-stats', '-stats_period', '0.5',
+    '-user_agent', ua || 'Mozilla/5.0',
+    '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_on_network_error', '1',
+    '-reconnect_on_http_error', '5xx', '-reconnect_delay_max', '5',
+    '-rw_timeout', '15000000',
+    '-fflags', '+genpts+discardcorrupt', '-analyzeduration', '2000000', '-probesize', '2000000',
+    '-i', url.href,
+    '-map', '0:v:0?', '-map', '0:a:0?', '-sn', '-dn',
+    '-c:v', 'copy',
+    '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-af', 'aresample=async=1000',
+    '-output_ts_offset', offset.toFixed(3),
+    '-f', 'mpegts', '-muxdelay', '0', '-muxpreload', '0', '-flush_packets', '1',
+    'pipe:1',
+  ];
+
+  let stopped = false, ff = null, offset = 0, failures = 0, runs = 0;
+  const session = { kill() { stopped = true; if (ff) { try { ff.kill('SIGKILL'); } catch {} } } };
+  current = session;
+  const finish = () => { session.kill(); if (current === session) current = null; if (!res.writableEnded) res.end(); };
+  res.on('close', finish);
+
+  const run = () => {
+    if (stopped || res.destroyed) return;
+    runs++;
+    logLive(runs === 1 ? 'Yayın açıldı: ' + url.host : 'Sağlayıcıya yeniden bağlanılıyor…');
+    const proc = (ff = spawn(bin, argsFor(offset), { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }));
+    let bytes = 0, outTime = 0, errBuf = '';
+    proc.stdout.on('data', (d) => {
+      bytes += d.length;
+      if (!res.headersSent) res.writeHead(200, { 'content-type': 'video/mp2t', 'cache-control': 'no-store' });
+      if (!res.write(d)) { proc.stdout.pause(); res.once('drain', () => proc.stdout.resume()); }
+    });
+    proc.stderr.on('data', (d) => {
+      errBuf += d.toString();
+      const parts = errBuf.split(/[\r\n]/); errBuf = parts.pop();
+      for (const line of parts) {
+        const m = /time=\s*(-?)(\d+):(\d+):([\d.]+)/.exec(line);
+        if (m && !m[1]) outTime = +m[2] * 3600 + +m[3] * 60 + +m[4];
+        // İlerleme satırları ve yayın açılırken çıkan zararsız kod çözücü uyarıları günlüğe yazılmaz
+        if (/time=|no frame!|decode_slice_header|non-existing PPS|Last message repeated/.test(line) || !line.trim()) continue;
+        logLive(line.trim().slice(0, 200));
+      }
+    });
+    proc.on('error', (e) => { logLive('FFmpeg başlatılamadı: ' + e.message); });
+    proc.on('close', (code) => {
+      if (ff === proc) ff = null;
+      if (stopped || res.destroyed) return;
+      if (bytes > 0) { failures = 0; offset += outTime + 0.1; } else failures++;
+      logLive(`Sağlayıcı bağlantısı kapandı (kod ${code}${bytes ? ', ' + outTime.toFixed(0) + ' sn yayın' : ', veri gelmedi'})`);
+      // Hiç veri alınamadıysa birkaç kez daha dene, sonra vazgeç (oynatıcı başka yöntem dener).
+      if (failures > (offset > 0 ? 6 : 0)) { logLive('Yayına ulaşılamadı'); return finish(); }
+      setTimeout(run, failures ? Math.min(1000 * failures, 5000) : 300);
+    });
+  };
+  // Önceki bağlantının sağlayıcı tarafında kapanması için kısa bir bekleme
+  setTimeout(run, prev ? 400 : 0);
+}
+
 function fail(res, code, msg) {
   if (res.headersSent) return res.destroy();
   res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
@@ -162,8 +259,10 @@ function createServer(root = ROOT) {
     const u = new URL(req.url, 'http://localhost');
     if (u.pathname === '/api/ping') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      return res.end(JSON.stringify({ ok: true, proxy: true }));
+      return res.end(JSON.stringify({ ok: true, proxy: true, ffmpeg: !!ffmpegPath() }));
     }
+    if (u.pathname === '/live') return live(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', req, res);
+    if (u.pathname === '/api/livelog') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(liveLog)); }
     if (u.pathname === '/api/probe') return probe(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', res);
     if (u.pathname === '/proxy') return proxy(u.searchParams.get('url') || '', req, res, u.searchParams.get('ua') || '');
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'İzin verilmiyor');

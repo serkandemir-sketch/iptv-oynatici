@@ -84,7 +84,7 @@ App.emit = (name, detail) => App.bus.dispatchEvent(new CustomEvent(name, { detai
 
 /* ---------- Ağ / vekil sunucu ---------- */
 App.net = {
-  hasServer: false,
+  hasServer: false, ffmpeg: false,
   get useProxy() { return this.hasServer && App.prefs.get('proxy', true); },
   wrap(url) {
     if (!this.useProxy || !/^https?:\/\//i.test(url)) return url;
@@ -95,7 +95,9 @@ App.net = {
     if (location.protocol === 'file:') return;
     try {
       const r = await fetch('api/ping', { cache: 'no-store' });
-      this.hasServer = r.ok && (await r.json()).proxy === true;
+      const j = r.ok ? await r.json() : {};
+      this.hasServer = j.proxy === true;
+      this.ffmpeg = j.ffmpeg === true;
     } catch { this.hasServer = false; }
   },
   async fetch(url, opts) {

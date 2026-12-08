@@ -5,10 +5,10 @@
   const video = $('#video'), stage = $('#stage');
   const VOD_EXT = /^(mp4|mkv|avi|mov|wmv|m4v|webm|mpg|mpeg|mp3|aac|ogg)$/;
 
-  const ENGINE_NAME = { hls: 'HLS (hls.js)', mpegts: 'MPEG-TS (mpegts.js)', native: 'Yerel oynatıcı' };
+  const ENGINE_NAME = { ffmpeg: 'FFmpeg canlı yayın motoru', hls: 'HLS (hls.js)', mpegts: 'MPEG-TS (mpegts.js)', native: 'Yerel oynatıcı' };
 
   /** Arabellek modları: akıcı = daha fazla arabellek, daha az takılma; düşük = daha az gecikme. */
-  const bufferMode = () => App.prefs.get('bufferMode', 'smooth');
+  const bufferMode = () => 'smooth'; // ayar kaldırıldı: her zaman akıcı oynatma
   function hlsConfig() {
     const m = bufferMode();
     const policy = (ttfb, load, retries) => ({ default: {
@@ -66,12 +66,21 @@
       this.updateInfo();
       App.emit('play', item);
 
+      // Canlı yayınlarda FFmpeg motoru: tek bağlantı, kopmada sessiz yeniden bağlanma, her biçim.
+      if (isLive && !item.local && App.net.useProxy && App.net.ffmpeg) {
+        const urls = [item.url, ...(item.alts || [])];
+        this.attempts = urls.map((url) => ({ url, engine: 'ffmpeg' }));
+        for (const url of urls) for (const engine of this.enginesFor(url, item)) this.attempts.push({ url, engine });
+        this.idx = 0;
+        return this.start();
+      }
+
       // Uzantısız canlı yayın adreslerinde türü önceden öğren: yanlış motorla 10 sn beklemeyi ve fazladan bağlantıyı önler.
       const urls = [item.url, ...(item.alts || [])];
       const types = {};
       for (const url of urls) {
         if (gen !== this.gen) return;
-        if (!item.local && !this.extOf(url) && App.net.useProxy && App.prefs.get('liveEngine', 'auto') === 'auto') {
+        if (!item.local && !this.extOf(url) && App.net.useProxy) {
           this.status('Yayın türü belirleniyor…');
           types[url] = await this.probe(url);
           if (gen !== this.gen) return;
@@ -102,7 +111,7 @@
       const hls = window.Hls && Hls.isSupported() ? 'hls' : null;
       const nhls = video.canPlayType('application/vnd.apple.mpegurl') ? 'native' : null;
       const mts = window.mpegts && mpegts.getFeatureList().mseLivePlayback ? 'mpegts' : null;
-      const forced = item.kind === 'live' ? App.prefs.get('liveEngine', 'auto') : 'auto';
+      const forced = 'auto';
       let list;
       if (forced === 'hls') list = [hls, nhls];
       else if (forced === 'mpegts') list = [mts];
@@ -123,7 +132,29 @@
       this.engine = a.engine;
       this.note(`Başlatılıyor: ${ENGINE_NAME[a.engine]}`);
       this.status(this.idx ? 'Başka bir yöntemle deneniyor…' : 'Yükleniyor…');
-      if (a.engine === 'hls') {
+      if (a.engine === 'ffmpeg') {
+        const ua = App.prefs.get('userAgent', '');
+        const live = new URL('live?url=' + encodeURIComponent(a.url) + (ua ? '&ua=' + encodeURIComponent(ua) : ''), location.href).href;
+        const m = (this.mts = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: live }, {
+          enableWorker: true, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 128 * 1024,
+          autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 60, autoCleanupMinBackwardDuration: 30,
+          fixAudioTimestampGap: true,
+          // Canlı kalma: geride kalırsa atlamak yerine hafifçe hızlanarak yetişir (arabelleği boşaltmaz)
+          liveSync: true, liveSyncMaxLatency: 8, liveSyncTargetLatency: 3, liveSyncPlaybackRate: 1.1,
+        }));
+        m.on(mpegts.Events.ERROR, (type, detail, info) => {
+          if (!mine()) return;
+          this.note(`Hata: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`);
+          this.started ? this.reconnect() : this.fail();
+        });
+        m.on(mpegts.Events.LOADING_COMPLETE, () => {
+          if (!mine()) return;
+          this.note('Yayın akışı sona erdi');
+          this.started ? this.reconnect() : this.fail();
+        });
+        m.attachMediaElement(video); m.load();
+        Promise.resolve(m.play()).catch(() => {});
+      } else if (a.engine === 'hls') {
         const h = (this.hls = new Hls(hlsConfig()));
         h.on(Hls.Events.MANIFEST_PARSED, () => mine() && video.play().catch(() => {}));
         h.on(Hls.Events.ERROR, (_, d) => {
@@ -144,6 +175,11 @@
           if (!mine()) return;
           this.note(`Hata: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`);
           if (/codec|unsupported/i.test(String(detail) + (info && info.msg))) return this.codecError();
+          this.started ? this.reconnect() : this.fail();
+        });
+        if (isLive) m.on(mpegts.Events.LOADING_COMPLETE, () => {
+          if (!mine()) return;
+          this.note('Yayın akışı sona erdi');
           this.started ? this.reconnect() : this.fail();
         });
         m.attachMediaElement(video); m.load();
@@ -271,6 +307,9 @@
     P.note('Hata: ' + (video.error ? 'MediaError ' + video.error.code + ' ' + (video.error.message || '') : 'bilinmiyor'));
     P.started ? P.reconnect() : P.fail();
   });
+  video.addEventListener('ended', () => {
+    if (P.item && P.item.kind === 'live') { P.note('Oynatıcı yayının bittiğini bildirdi'); P.reconnect(); }
+  });
   video.addEventListener('timeupdate', () => P.saveProgress());
   video.addEventListener('pause', () => P.saveProgress(true));
   setInterval(() => P.updateEpg(), 30000);
@@ -294,7 +333,8 @@
     } catch { App.toast('Resim içinde resim bu tarayıcıda desteklenmiyor.'); }
   };
   /* ---------- Yayın bilgisi (tanılama) ---------- */
-  let diagTimer = 0;
+  let diagTimer = 0, ffLog = [];
+  const pullFfLog = () => P.engine === 'ffmpeg' && fetch('api/livelog', { cache: 'no-store' }).then((r) => r.json()).then((l) => { ffLog = l; }).catch(() => {});
   function diagText() {
     const it = P.item;
     if (!it) return 'Oynatılan yayın yok.';
@@ -315,7 +355,7 @@
     L.push(`Kanal:        ${it.name}`);
     L.push(`Motor:        ${ENGINE_NAME[P.engine] || '—'}${P.probeType ? '  (algılanan tür: ' + P.probeType.toUpperCase() + ')' : ''}`);
     L.push(`Bağlantı:     ${App.net.useProxy ? 'yerel sunucu üzerinden' : 'doğrudan'}`);
-    L.push(`Arabellek:    ${buf}   (mod: ${({ smooth: 'Akıcı', balanced: 'Dengeli', low: 'Düşük gecikme' })[bufferMode()]})`);
+    L.push(`Arabellek:    ${buf}`);
     L.push(`Çözünürlük:   ${video.videoWidth ? video.videoWidth + '×' + video.videoHeight : '—'}`);
     L.push(`Kodek:        ${[vc, ac].filter(Boolean).join(' / ') || '—'}`);
     if (speed) L.push(`İndirme hızı: ${speed}`);
@@ -323,12 +363,13 @@
     L.push(`Durum:        ${video.paused ? 'duraklatıldı' : video.readyState < 3 ? 'arabelleğe alınıyor' : 'oynatılıyor'} · yeniden bağlanma: ${P.retries}`);
     L.push(`Adres türü:   ${P.extOf(it.url) ? '.' + P.extOf(it.url) : 'uzantısız'}`);
     if (P.log.length) L.push('', 'Son olaylar:', ...P.log);
+    if (P.engine === 'ffmpeg' && ffLog.length) L.push('', 'FFmpeg:', ...ffLog.slice(0, 8));
     return L.join('\n');
   }
   const diagShow = (on) => {
     $('#diag').hidden = !on; $('#btnInfo').classList.toggle('on', on);
     clearInterval(diagTimer);
-    if (on) { const f = () => { $('#diagText').textContent = diagText(); }; f(); diagTimer = setInterval(f, 1000); }
+    if (on) { const f = () => { pullFfLog(); $('#diagText').textContent = diagText(); }; f(); diagTimer = setInterval(f, 1000); }
   };
   $('#btnInfo').onclick = () => diagShow($('#diag').hidden);
   $('#diagClose').onclick = () => diagShow(false);
