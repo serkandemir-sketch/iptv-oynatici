@@ -144,14 +144,30 @@ function probe(target, ua, res, hops = 0) {
  *  - ses her zaman AAC'ye çevrilir (AC-3, MP2 gibi tarayıcının çalamadığı biçimler sorun olmaz),
  *  - görüntü yeniden kodlanmaz (işlemciyi yormaz).
  */
-function findFfmpeg() {
-  const ok = (p) => { try { return p && spawnSync(p, ['-version'], { timeout: 5000 }).status === 0; } catch { return false; } };
-  if (process.env.FFMPEG_PATH && ok(process.env.FFMPEG_PATH)) return process.env.FFMPEG_PATH;
+// Yalnızca "-version" yetmez: bazı derlemeler MPEG-TS okurken çöküyor. Küçük bir deneme yayını
+// üretilip canlı yayın motorundaki işlemlerin aynısından geçirilir; başarısız olan FFmpeg kullanılmaz.
+function ffmpegWorks(bin) {
   try {
-    let p = require('ffmpeg-static');
-    if (p) { p = p.replace('app.asar', 'app.asar.unpacked'); if (ok(p)) return p; }
-  } catch {}
-  return ok('ffmpeg') ? 'ffmpeg' : '';
+    const opt = { timeout: 15000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 };
+    const gen = spawnSync(bin, ['-v', 'error', '-nostdin', '-f', 'lavfi', '-i', 'testsrc=d=1:s=64x64:r=25',
+      '-f', 'lavfi', '-i', 'sine=d=1', '-c:v', 'mpeg2video', '-c:a', 'mp2', '-f', 'mpegts', 'pipe:1'], opt);
+    if (gen.status !== 0 || !gen.stdout || gen.stdout.length < 1000) return false;
+    const run = spawnSync(bin, ['-v', 'error', '-fflags', '+genpts+discardcorrupt', '-i', 'pipe:0',
+      '-map', '0:v:0?', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-ac', '2', '-af', 'aresample=async=1000',
+      '-output_ts_offset', '1', '-f', 'mpegts', 'pipe:1'], { ...opt, input: gen.stdout });
+    return run.status === 0 && run.stdout && run.stdout.length > 1000;
+  } catch { return false; }
+}
+function findFfmpeg() {
+  const candidates = [];
+  if (process.env.FFMPEG_PATH) candidates.push(process.env.FFMPEG_PATH);
+  try { const p = require('ffmpeg-static'); if (p) candidates.push(p.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep)); } catch {}
+  candidates.push('ffmpeg');
+  for (const c of candidates) {
+    if (ffmpegWorks(c)) { console.log('FFmpeg: ' + c); return c; }
+    console.log('FFmpeg kullanılamıyor: ' + c);
+  }
+  return '';
 }
 let FFMPEG; // ilk kullanımda aranır
 const ffmpegPath = () => (FFMPEG === undefined ? (FFMPEG = findFfmpeg()) : FFMPEG);
@@ -270,7 +286,7 @@ function createServer(root = ROOT) {
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, ffmpegWorks };
 
 if (require.main === module) {
   createServer().listen(PORT, HOST, () => {

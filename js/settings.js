@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.0.3';
+  const VERSION = '2.0.4';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -160,7 +160,7 @@
       el('p', {}, `IPTV Oynatıcı ${App.appVersion || VERSION} · Açık kaynak (MIT Lisansı).`),
       upd,
       el('p', { class: 'muted small' }, 'Bu program yalnızca bir oynatıcıdır ve içinde yayın bulunmaz. Yalnızca izleme hakkınız olan yayınları kullanın.'),
-      el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0).'));
+      el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0), FFmpeg (GPL 3.0).'));
   }
 
   function render() {

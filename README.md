@@ -86,6 +86,7 @@ veren (CORS) yayınlar çalışır.
 - **Kayıtlar** tarayıcının desteklediği biçimde (genellikle `.webm`) kaydedilir. Kayıt sırasında kanal değiştirilirse kayıt durdurulup kaydedilir.
 - **İndirilenler** tarayıcının depolama alanında tutulur. "Dosyaya kaydet" ile bilgisayarınıza alabilirsiniz. Tarayıcı verilerini silerseniz indirilenler de silinir.
 - **MKV/AVI** gibi biçimlerin oynatılması tarayıcıya bağlıdır; Chrome/Edge en geniş desteği sunar.
+- **Canlı yayınlar** FFmpeg ile açılır: sağlayıcıya tek bağlantı kurulur, bağlantı koparsa görüntü kesilmeden yeniden bağlanılır ve AC-3 gibi tarayıcının çalamadığı ses biçimleri de çalışır. Windows uygulamasında FFmpeg hazır gelir. Node.js ile çalıştırırken [FFmpeg](https://ffmpeg.org/download.html) kurulu değilse tarayıcının kendi oynatıcıları kullanılır.
 - **Canlı skorlar** ESPN'in herkese açık skor verisinden alınır; bu resmî bir API değildir ve ileride değişebilir.
 - Bazı IPTV sağlayıcıları belirli bir oynatıcı kimliği ister. Gerekirse **Ayarlar → Oynatma ve bağlantı** bölümünden User-Agent girebilirsiniz.
 
@@ -119,6 +120,7 @@ js/app.js         Başlangıç
 js/lib/           hls.js ve mpegts.js (Apache 2.0)
 server.js         Yerel sunucu (ek paket gerektirmez)
 desktop/          Windows masaüstü uygulaması (Electron) ve otomatik güncelleme
+scripts/          Derleme öncesi FFmpeg denetimi
 build/icon.png    Uygulama simgesi
 .github/workflows Kurulum dosyasını derleyip yayınlayan GitHub ayarı
 ```
@@ -126,4 +128,5 @@ build/icon.png    Uygulama simgesi
 ## Lisans
 
 MIT. Ayrıntılar için `LICENSE` dosyasına bakın. `js/lib/` içindeki hls.js ve mpegts.js
-kendi Apache 2.0 lisanslarıyla gelir.
+kendi Apache 2.0 lisanslarıyla gelir. Windows uygulamasına eklenen FFmpeg ayrı bir programdır
+ve GPL 3.0 lisansıyla gelir.

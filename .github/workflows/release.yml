@@ -56,6 +56,11 @@ jobs:
       - run: npm ci
         if: steps.check.outputs.skip != 'true'
 
+      # Paketlenecek FFmpeg'in Windows'ta gerçekten çalıştığını doğrula; çalışmıyorsa sürüm yayınlanmaz.
+      - name: FFmpeg testi
+        if: steps.check.outputs.skip != 'true'
+        run: node scripts/ffmpeg-test.js
+
       - name: Sürüm sayfasını oluştur (${{ steps.check.outputs.version }})
         if: steps.check.outputs.skip != 'true'
         shell: bash

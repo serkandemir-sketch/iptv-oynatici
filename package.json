@@ -1,7 +1,7 @@
 {
   "name": "iptv-oynatici",
   "productName": "IPTV Oynatıcı",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Açık kaynaklı IPTV oynatıcı",
   "author": "MarcoPaşa",
   "license": "MIT",
@@ -20,7 +20,8 @@
     "node": ">=18"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "ffmpeg-static": "^5.3.0"
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -77,6 +78,9 @@
         "repo": "iptv-oynatici",
         "releaseType": "release"
       }
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
     ]
   }
 }
