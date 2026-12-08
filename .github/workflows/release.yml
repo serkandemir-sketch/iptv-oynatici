@@ -34,7 +34,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
             ".[] | select(.tag_name == \"$VER\") | \"\(.id) \(if ([.assets[].name] | (any(test(\"\\\\.exe$\")) and any(. == \"latest.yml\"))) then \"tam\" else \"eksik\" end)\"" > releases.txt
           cat releases.txt
-          KEEP="$(grep ' tam$' releases.txt | head -n1 | cut -d' ' -f1)"
+          KEEP="$(grep ' tam$' releases.txt | head -n1 | cut -d' ' -f1 || true)"
           while read -r ID STATE; do
             [ -z "$ID" ] && continue
             if [ "$ID" != "$KEEP" ]; then
