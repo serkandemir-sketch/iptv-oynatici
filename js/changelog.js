@@ -1,6 +1,9 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.2.2', [
+    'Ayarlar sayfasında Yedekleme bölümünün altında görünen gereksiz "false" yazısı kaldırıldı',
+  ]],
   ['2.2.1', [
     '"TV\'ye gönder" TV\'yi ağda kendiliğinden buluyor; ilk aktarımda adres ve PIN yazmak gerekmiyor',
     'TV uygulamasının kurulum dosyası artık her sürümde sabit adla yayınlanıyor (IPTV-Oynatici-TV.apk)',
