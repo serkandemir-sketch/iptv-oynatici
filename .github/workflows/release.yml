@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Bu sürüm zaten yayınlandı mı?
+      - name: Bu sürüm zaten yayınlandı mı? (yinelenen veya yarım sürümleri temizle)
         id: check
         shell: bash
         env:
@@ -30,15 +30,21 @@ jobs:
         run: |
           VER="v$(node -p "require('./package.json').version")"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-          if gh release view "$VER" >/dev/null 2>&1; then
-            ASSETS="$(gh release view "$VER" --json assets --jq '.assets[].name')"
-            if echo "$ASSETS" | grep -q '^latest.yml$' && echo "$ASSETS" | grep -q '\.exe$'; then
-              echo "$VER zaten yayınlanmış, derleme atlanıyor."
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "$VER yarım kalmış (dosyalar eksik); silinip yeniden derlenecek."
-              gh release delete "$VER" --yes --cleanup-tag
+          # Bu etiketteki tüm sürümler: "kimlik tam/eksik" (tam = .exe ve latest.yml var)
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
+            ".[] | select(.tag_name == \"$VER\") | \"\(.id) \(if ([.assets[].name] | (any(test(\"\\\\.exe$\")) and any(. == \"latest.yml\"))) then \"tam\" else \"eksik\" end)\"" > releases.txt
+          cat releases.txt
+          KEEP="$(grep ' tam$' releases.txt | head -n1 | cut -d' ' -f1)"
+          while read -r ID STATE; do
+            [ -z "$ID" ] && continue
+            if [ "$ID" != "$KEEP" ]; then
+              echo "Fazla/yarım sürüm siliniyor: $ID ($STATE)"
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$ID"
             fi
+          done < releases.txt
+          if [ -n "$KEEP" ]; then
+            echo "$VER zaten eksiksiz yayınlanmış, derleme atlanıyor."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@v5
@@ -50,16 +56,15 @@ jobs:
       - run: npm ci
         if: steps.check.outputs.skip != 'true'
 
-      - name: Sürüm etiketini oluştur (${{ steps.check.outputs.version }})
+      - name: Sürüm sayfasını oluştur (${{ steps.check.outputs.version }})
         if: steps.check.outputs.skip != 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER="${{ steps.check.outputs.version }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git ls-remote --exit-code --tags origin "refs/tags/$VER" >/dev/null; then
-            git tag "$VER" && git push origin "$VER"
-          fi
+          gh release create "$VER" --target "$GITHUB_SHA" --title "IPTV Oynatıcı $VER" \
+            --notes "Windows için **IPTV-Oynatici-Kurulum-${VER#v}.exe** dosyasını indirip çalıştırın. Kurulu programlar bu sürüme kendiliğinden güncellenir."
 
       - name: Kurulum dosyasını derle ve yayınla (${{ steps.check.outputs.version }})
         if: steps.check.outputs.skip != 'true'
