@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.0.2';
+  const VERSION = '2.0.3';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -161,7 +161,7 @@
   function aboutPanel() {
     const upd = window.desktop && el('div', { class: 'line' },
       el('div', { class: 'row-text' }, el('b', {}, 'Güncellemeler'), el('small', { id: 'updText' }, updateText(App.update))),
-      el('button', { class: 'btn', id: 'updBtn', onclick: () => (App.update.status === 'ready' ? window.desktop.installUpdate() : window.desktop.checkUpdate()) },
+      el('button', { class: 'btn', id: 'updBtn', onclick: () => (App.update.status === 'ready' ? App.installUpdate() : window.desktop.checkUpdate()) },
         App.update.status === 'ready' ? 'Yeniden başlat ve güncelle' : 'Güncellemeleri denetle'));
     return panel('Hakkında',
       el('p', {}, `IPTV Oynatıcı ${App.appVersion || VERSION} · Açık kaynak (MIT Lisansı).`),
@@ -183,7 +183,8 @@
       checking: 'Yeni sürüm denetleniyor…',
       latest: 'En güncel sürümü kullanıyorsunuz.',
       downloading: `Yeni sürüm ${u.version || ''} indiriliyor… %${u.percent || 0}`,
-      ready: `Yeni sürüm ${u.version || ''} hazır. Uygulamak için yeniden başlatın.`,
+      ready: `Yeni sürüm ${u.version || ''} hazır. Yeniden başlatınca birkaç saniyede kendiliğinden kurulur.`,
+      installing: 'Güncelleme yükleniyor, program yeniden açılacak…',
       error: 'Güncelleme denetlenemedi: ' + (u.message || 'bağlantı hatası'),
       dev: 'Geliştirme modunda güncelleme yapılmaz.',
     })[u.status] || '';

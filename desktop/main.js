@@ -100,6 +100,10 @@ ipcMain.handle('update-check', async () => {
   if (!app.isPackaged) { send({ status: 'dev' }); return; }
   try { await autoUpdater.checkForUpdates(); } catch (e) { send({ status: 'error', message: e.message }); }
 });
-ipcMain.handle('update-install', () => { autoUpdater.quitAndInstall(false, true); });
+// Sessiz kurulum: sihirbaz penceresi gösterilmez, kurulum bitince program kendiliğinden yeniden açılır.
+ipcMain.handle('update-install', () => {
+  send({ ...updateState, status: 'installing' });
+  setTimeout(() => autoUpdater.quitAndInstall(true, true), 800);
+});
 
 app.on('window-all-closed', () => app.quit());

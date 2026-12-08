@@ -16,6 +16,11 @@
 
   // Masaüstü uygulaması: sürüm bilgisi ve otomatik güncelleme
   App.update = { status: 'idle' };
+  App.installUpdate = () => {
+    if (App.recorder.active) App.recorder.stop();
+    App.toast('Güncelleme yükleniyor. Program birkaç saniye içinde kendiliğinden yeniden açılacak.', { timeout: 0 });
+    window.desktop.installUpdate();
+  };
   if (window.desktop) {
     App.appVersion = await window.desktop.version();
     let announced = '';
@@ -23,7 +28,7 @@
       App.update = u; App.emit('update', u);
       if (u.status === 'ready' && announced !== u.version) {
         announced = u.version;
-        App.toast(`Yeni sürüm ${u.version} indirildi.`, { action: 'Yeniden başlat', timeout: 0, onAction: () => window.desktop.installUpdate() });
+        App.toast(`Yeni sürüm ${u.version} indirildi.`, { action: 'Yeniden başlat', timeout: 0, onAction: () => App.installUpdate() });
       }
     };
     window.desktop.onUpdate(onUpd);
