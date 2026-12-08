@@ -366,3 +366,5 @@ body[data-view=live] .stage:not(.theater) .cu-tag, body[data-view=live] .stage:n
 body[data-view=live] .stage:not(.theater) .cu-bar [data-j="300"] { display: none; }
 body[data-view=live] .stage:not(.theater) .cu-bar input[type=range] { min-width: 60px; }
 .cu-pos { white-space: nowrap; }
+.rail button.dot { position: relative; }
+.rail button.dot::after { content: ''; position: absolute; top: 6px; right: 16px; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--panel); }

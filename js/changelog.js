@@ -1,6 +1,12 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.1.1', [
+    'Güncelleme bildirimi: yeni sürüm bulununca ve yüklenmeye hazır olunca Windows bildirimi ve program içi uyarı',
+    'Bildirime tıklayınca güncelleme hemen yüklenir; Ayarlar simgesinde kırmızı nokta görünür',
+    'Güncellemeden sonraki ilk açılışta "Neler yeni" penceresi',
+    'Güncellemeler artık saatte bir kontrol ediliyor',
+  ]],
   ['2.1.0', [
     'Yayın bul: kanal adında geçmese de içeriğe göre arama (ör. "formula", "houston rockets"); film ve diziler de dahil',
     'Geçmiş yayın (catch-up): rehberde geçmiş programı arşivden izleme, yayındaki programı baştan izleme, ileri/geri sarma',

@@ -3,7 +3,7 @@
  * Uygulamanın içinde yerel sunucuyu (server.js) çalıştırır ve kendini GitHub Releases üzerinden günceller.
  */
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, Notification } = require('electron');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 const { createServer } = require('../server');
@@ -78,19 +78,42 @@ function send(state) {
   if (win) win.webContents.send('update-state', state);
 }
 
+/** Windows bildirimi: program küçültülmüş veya arkada olsa da görünür. */
+function notify(title, body, onClick) {
+  try {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title, body, icon: path.join(ROOT, 'build', 'icon.png') });
+    n.on('click', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } if (onClick) onClick(); });
+    n.show();
+  } catch {}
+}
+const notesText = (n) => (Array.isArray(n) ? n.map((x) => x.note || '').join('\n') : String(n || ''))
+  .replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
+let notified = '';
+
 function setupUpdater() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('checking-for-update', () => send({ status: 'checking' }));
-  autoUpdater.on('update-available', (i) => send({ status: 'downloading', version: i.version, percent: 0 }));
+  autoUpdater.on('update-available', (i) => {
+    send({ status: 'downloading', version: i.version, percent: 0, notes: notesText(i.releaseNotes) });
+    notify('IPTV Oynatıcı güncellemesi', `Yeni sürüm ${i.version} bulundu, indiriliyor…`);
+  });
   autoUpdater.on('update-not-available', () => send({ status: 'latest' }));
   autoUpdater.on('download-progress', (p) => send({ ...updateState, status: 'downloading', percent: Math.round(p.percent) }));
-  autoUpdater.on('update-downloaded', (i) => send({ status: 'ready', version: i.version }));
+  autoUpdater.on('update-downloaded', (i) => {
+    send({ status: 'ready', version: i.version, notes: notesText(i.releaseNotes) });
+    if (notified !== i.version) {
+      notified = i.version;
+      notify(`Sürüm ${i.version} yüklenmeye hazır`, 'Şimdi yüklemek için tıklayın. Program kapanınca da kendiliğinden yüklenir.',
+        () => { send({ ...updateState, status: 'installing' }); setTimeout(() => autoUpdater.quitAndInstall(true, true), 800); });
+    }
+  });
   autoUpdater.on('error', (e) => send({ status: 'error', message: String(e && e.message || e).slice(0, 200) }));
 
   if (app.isPackaged) {
     setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000);
-    setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 3600e3);
+    setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 3600e3); // saatte bir
   }
 }
 
