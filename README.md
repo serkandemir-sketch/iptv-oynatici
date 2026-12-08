@@ -1,0 +1,99 @@
+# IPTV Oynatıcı
+
+Açık kaynaklı (MIT), tarayıcıda çalışan IPTV oynatıcı. Bilgisayarda, telefonda,
+tablette ve akıllı TV tarayıcısında kullanılabilir.
+
+> Bu program yalnızca bir **oynatıcıdır**, içinde kanal veya yayın yoktur.
+> Yalnızca izleme hakkınız olan yayın listelerini kullanın.
+
+## Özellikler
+
+Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
+
+| Özellik | Açıklama |
+|---|---|
+| **Sınırsız çalma listesi** | M3U adresi, M3U dosyası ve Xtream Codes (kullanıcı adı/şifre) desteği. Listeler arasında tek tıkla geçiş. |
+| **Tam TV rehberi** | XMLTV (`.xml` / `.xml.gz`) desteği. Listenin rehber adresi otomatik bulunur. Zaman çizelgeli rehber ızgarası, kanal listesinde "şimdi ne var" bilgisi, program ilerleme çubuğu. |
+| **Canlı TV kaydı** | ⏺ düğmesiyle (veya `R` tuşuyla) izlediğiniz yayını kaydedin. Rehberden **zamanlı kayıt** da ayarlayabilirsiniz. |
+| **Spor merkezi ve canlı skorlar** | Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, Serie A, Bundesliga, NBA ve diğerleri. Canlı maçlar her dakika yenilenir. Maça tıklayınca rehberde o maçı yayınlayan kanallar aranır. |
+| **Sınırsız film ve dizi** | Afişli film ve dizi bölümleri, kategoriler, arama, sezon/bölüm listesi, **kaldığın yerden devam**, sıradaki bölüme geçiş. |
+| **Film ve dizi indirme** | ⬇ ile indirin, **İndirilenler** bölümünden internetsiz izleyin veya bilgisayarınıza dosya olarak kaydedin. |
+| **Program hatırlatıcıları** | Rehberde programa tıklayıp 🔔 ile hatırlatıcı kurun; başlamadan önce bildirim gelir. |
+| **Sınırsız favori** | Kanal, film ve dizileri favorilere ekleyin. |
+| **Temalar** | 8 hazır tema (açık tema dahil) ve kendi renklerinizle **özel tema** oluşturma. |
+| **Diğer** | Son izlenenler, resim içinde resim, ayarları yedekleme/geri yükleme, mobil uyumlu arayüz. |
+
+**Klavye / kumanda:** ↑/↓ veya CH+/CH− kanal değiştirir · rakamlarla kanal numarasına
+gidilir · `F` tam ekran · `M` sessiz · `Boşluk` duraklat · `R` kaydet · `/` kanal ara · `Esc` sinema modundan çık.
+
+## Kurulum ve çalıştırma
+
+1. [Node.js](https://nodejs.org) kurun (sürüm 18 veya üzeri). Başka bir paket gerekmez.
+2. Bu klasörde:
+   - **Windows:** `baslat.bat` dosyasına çift tıklayın.
+   - **macOS / Linux:** `./baslat.sh` komutunu çalıştırın.
+   - veya terminalde: `node server.js`
+3. Tarayıcıda **http://localhost:8080** adresini açın.
+4. **Ayarlar → Çalma listeleri** bölümünden listenizi ekleyin.
+
+### Aynı ağdaki TV veya telefondan kullanmak
+
+```bash
+HOST=0.0.0.0 node server.js
+```
+
+Windows'ta: `set HOST=0.0.0.0 && node server.js`. Sonra TV'nin veya telefonun tarayıcısında
+`http://BILGISAYARIN-IP-ADRESI:8080` adresini açın. Bu modda ağınızdaki herkes
+sunucuya erişebilir; yalnızca güvendiğiniz ağlarda kullanın.
+
+### Port değiştirmek
+
+```bash
+PORT=9000 node server.js
+```
+
+## Yerel sunucu neden gerekli?
+
+Tarayıcılar güvenlik nedeniyle başka sitelerden gelen verilere erişimi kısıtlar (CORS).
+IPTV sunucularının çoğu tarayıcı erişimine izin vermez. `server.js` bu sınırlamayı
+ortadan kaldıran küçük bir aracıdır. Kayıt ve indirme özellikleri de bu sayede çalışır.
+Sunucu varsayılan olarak yalnızca sizin bilgisayarınızdan erişilebilir (`127.0.0.1`).
+
+`index.html` dosyası doğrudan da açılabilir. Bu durumda yalnızca tarayıcı erişimine izin
+veren (CORS) yayınlar çalışır.
+
+## Bilinmesi gerekenler
+
+- **Hatırlatıcılar ve zamanlı kayıt** için program açık kalmalıdır (tarayıcı sekmesi kapalıyken çalışmaz).
+- **Kayıtlar** tarayıcının desteklediği biçimde (genellikle `.webm`) kaydedilir. Kayıt sırasında kanal değiştirilirse kayıt durdurulup kaydedilir.
+- **İndirilenler** tarayıcının depolama alanında tutulur. "Dosyaya kaydet" ile bilgisayarınıza alabilirsiniz. Tarayıcı verilerini silerseniz indirilenler de silinir.
+- **MKV/AVI** gibi biçimlerin oynatılması tarayıcıya bağlıdır; Chrome/Edge en geniş desteği sunar.
+- **Canlı skorlar** ESPN'in herkese açık skor verisinden alınır; bu resmî bir API değildir ve ileride değişebilir.
+- Bazı IPTV sağlayıcıları belirli bir oynatıcı kimliği ister. Gerekirse **Ayarlar → Oynatma ve bağlantı** bölümünden User-Agent girebilirsiniz.
+
+## Proje yapısı
+
+```
+index.html        Arayüz iskeleti
+css/style.css     Görünüm
+js/core.js        Ortak yardımcılar (depolama, ağ, bildirimler)
+js/sources.js     M3U ve Xtream Codes
+js/epg.js         TV rehberi (XMLTV) okuyucu
+js/player.js      Oynatıcı ve kayıt
+js/live.js        Canlı TV kanal listesi
+js/guide.js       Rehber ızgarası
+js/vod.js         Filmler ve diziler
+js/sports.js      Spor merkezi
+js/downloads.js   İndirilenler
+js/reminders.js   Hatırlatıcılar ve zamanlı kayıt
+js/themes.js      Temalar
+js/settings.js    Ayarlar
+js/app.js         Başlangıç
+js/lib/           hls.js ve mpegts.js (Apache 2.0)
+server.js         Yerel sunucu (ek paket gerektirmez)
+```
+
+## Lisans
+
+MIT. Ayrıntılar için `LICENSE` dosyasına bakın. `js/lib/` içindeki hls.js ve mpegts.js
+kendi Apache 2.0 lisanslarıyla gelir.

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPTV Oynatıcı</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E📺%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="live">
+  <nav class="rail" id="rail">
+    <div class="brand" title="IPTV Oynatıcı">📺</div>
+    <button data-view="live"><span>📡</span>Canlı TV</button>
+    <button data-view="guide"><span>🗓️</span>Rehber</button>
+    <button data-view="movies"><span>🎬</span>Filmler</button>
+    <button data-view="series"><span>🎞️</span>Diziler</button>
+    <button data-view="sports"><span>⚽</span>Spor</button>
+    <button data-view="downloads"><span>⬇️</span>İndirilenler</button>
+    <button data-view="settings"><span>⚙️</span>Ayarlar</button>
+  </nav>
+
+  <main class="views">
+    <!-- CANLI TV -->
+    <section class="view" id="view-live">
+      <aside class="sidebar">
+        <input id="liveSearch" type="search" placeholder="Kanal ara…  ( / )" autocomplete="off">
+        <select id="liveGroup"></select>
+        <div id="liveList" class="vlist" tabindex="0"></div>
+        <p id="liveCount" class="muted small"></p>
+      </aside>
+      <div class="stage-slot"></div>
+    </section>
+
+    <!-- TV REHBERİ -->
+    <section class="view" id="view-guide">
+      <div class="toolbar">
+        <h2>TV Rehberi</h2>
+        <select id="guideGroup"></select>
+        <input id="guideSearch" type="search" placeholder="Kanal ara…">
+        <button class="btn" id="guideNow">Şimdi</button>
+        <button class="btn" id="guideReminders">🔔 Hatırlatıcılar</button>
+        <span id="guideStatus" class="muted small"></span>
+      </div>
+      <div id="guideScroll" class="guide-scroll"><div id="guideInner" class="guide-inner"></div></div>
+    </section>
+
+    <!-- FİLMLER -->
+    <section class="view" id="view-movies">
+      <div class="toolbar">
+        <h2>Filmler</h2>
+        <select id="movieGroup"></select>
+        <input id="movieSearch" type="search" placeholder="Film ara…">
+        <span id="movieCount" class="muted small"></span>
+      </div>
+      <div id="movieGrid" class="poster-grid"></div>
+    </section>
+
+    <!-- DİZİLER -->
+    <section class="view" id="view-series">
+      <div class="toolbar">
+        <h2>Diziler</h2>
+        <select id="seriesGroup"></select>
+        <input id="seriesSearch" type="search" placeholder="Dizi ara…">
+        <span id="seriesCount" class="muted small"></span>
+      </div>
+      <div id="seriesGrid" class="poster-grid"></div>
+    </section>
+
+    <!-- SPOR MERKEZİ -->
+    <section class="view" id="view-sports">
+      <div class="toolbar">
+        <h2>Spor Merkezi</h2>
+        <select id="sportsDay">
+          <option value="-1">Dün</option><option value="0" selected>Bugün</option><option value="1">Yarın</option>
+        </select>
+        <button class="btn" id="sportsRefresh">Yenile</button>
+        <span id="sportsStatus" class="muted small"></span>
+      </div>
+      <div class="sports-layout">
+        <div id="scores" class="scores"></div>
+        <aside class="sports-side">
+          <h3>Spor kanalları</h3>
+          <div id="sportsChannels"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- İNDİRİLENLER -->
+    <section class="view" id="view-downloads">
+      <div class="toolbar">
+        <h2>İndirilenler ve kayıtlar</h2>
+        <span id="storageInfo" class="muted small"></span>
+      </div>
+      <div id="dlActive"></div>
+      <div id="dlList" class="dl-list"></div>
+    </section>
+
+    <!-- AYARLAR -->
+    <section class="view" id="view-settings">
+      <div class="settings" id="settings"></div>
+    </section>
+  </main>
+
+  <!-- OYNATICI (tek bir video öğesi; görünüme göre konumlanır) -->
+  <div id="stage" class="stage">
+    <div class="video-wrap">
+      <video id="video" controls playsinline></video>
+      <div id="recBadge" class="rec-badge" hidden>● KAYIT <span></span></div>
+    </div>
+    <div class="np">
+      <img id="npLogo" alt="" hidden>
+      <div class="np-text">
+        <strong id="npName">Kanal seçilmedi</strong>
+        <div id="npNow" class="muted small">Ayarlar → Çalma listeleri bölümünden bir liste ekleyin.</div>
+        <div class="progress"><i id="npProg"></i></div>
+      </div>
+      <div class="np-btns">
+        <button class="icon" id="btnRec" title="Kaydet">⏺</button>
+        <button class="icon" id="btnFav" title="Favori">☆</button>
+        <button class="icon" id="btnPip" title="Resim içinde resim">⧉</button>
+        <button class="icon" id="btnTheater" title="Büyüt / küçült">⛶</button>
+        <button class="icon" id="btnClose" title="Kapat">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="modal"><div id="modalBody"></div></dialog>
+  <div id="toasts" class="toasts"></div>
+
+  <script src="js/lib/hls.min.js"></script>
+  <script src="js/lib/mpegts.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/sources.js"></script>
+  <script src="js/epg.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/live.js"></script>
+  <script src="js/guide.js"></script>
+  <script src="js/vod.js"></script>
+  <script src="js/sports.js"></script>
+  <script src="js/downloads.js"></script>
+  <script src="js/reminders.js"></script>
+  <script src="js/themes.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
