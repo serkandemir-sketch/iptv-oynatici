@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.2.0';
+  const VERSION = '2.2.1';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -132,23 +132,25 @@
     return { app: 'iptv-player', version: VERSION, date: new Date().toISOString(), prefs, lists: App.sources.lists };
   };
 
-  /** Listeleri ve ayarları aynı ağdaki Android TV uygulamasına gönderir (TV ekranındaki adres ve PIN ile). */
+  /** Listeleri ve ayarları aynı ağdaki Android TV uygulamasına gönderir. TV ağda kendiliğinden aranır;
+   *  TV'de henüz liste yoksa PIN de gerekmez. Bulunamazsa adres ve PIN elle yazılabilir. */
   function sendToTv() {
     const addr = el('input', { placeholder: 'TV adresi (ör. 192.168.1.23)', value: App.prefs.get('tvAddr', ''), style: 'flex:1;min-width:200px' });
     const pin = el('input', { placeholder: 'PIN', inputmode: 'numeric', maxlength: '4', style: 'width:90px' });
     const msg = el('p', { class: 'small' });
-    const go = async () => {
-      let a = addr.value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-      if (!a) return (msg.textContent = 'TV adresini yazın.');
+    const found = el('div', { class: 'tv-found' });
+    const send = async (host, pinVal) => {
+      let a = String(host || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!a) { msg.textContent = 'TV adresini yazın.'; return; }
       if (!/:\d+$/.test(a)) a += ':38517';
-      App.prefs.set('tvAddr', addr.value.trim());
       msg.textContent = 'Gönderiliyor…';
       try {
         const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
-        const r = await fetch(`http://${a}/api/import?pin=${encodeURIComponent(pin.value.trim())}`, { method: 'POST', body: JSON.stringify(makeBackup()), headers: { 'content-type': 'text/plain' }, signal: ctl.signal });
+        const r = await fetch(`http://${a}/api/import?pin=${encodeURIComponent(String(pinVal || '').trim())}`, { method: 'POST', body: JSON.stringify(makeBackup()), headers: { 'content-type': 'text/plain' }, signal: ctl.signal });
         clearTimeout(t);
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || 'TV yanıtı: HTTP ' + r.status);
+        App.prefs.set('tvAddr', a.replace(/:38517$/, ''));
         msg.textContent = '';
         App.modal.close(); App.toast('Listeler TV\'ye gönderildi. TV\'de program kendiliğinden yenilenecek.');
       } catch (e) {
@@ -156,12 +158,33 @@
           ? 'TV\'ye ulaşılamadı. TV uygulaması açık mı, adres doğru mu ve bilgisayarla TV aynı ağda mı?' : e.message;
       }
     };
-    pin.onkeydown = (e) => e.key === 'Enter' && go();
+    const scan = async () => {
+      found.replaceChildren(el('p', { class: 'muted' }, '🔎 Ağda TV aranıyor…'));
+      let tvs = [];
+      try { tvs = (await (await fetch('api/tvscan', { cache: 'no-store' })).json()).tvs || []; } catch {}
+      if (!tvs.length) {
+        found.replaceChildren(el('p', { class: 'small' }, 'TV bulunamadı. TV\'de IPTV Oynatıcı açık mı, TV ile bilgisayar aynı ağda mı?'),
+          el('button', { class: 'btn', onclick: scan }, '🔎 Tekrar ara'));
+        return;
+      }
+      // Tek TV var ve PIN istemiyorsa hemen gönder
+      if (tvs.length === 1 && tvs[0].open) { found.replaceChildren(el('p', {}, `📺 ${tvs[0].name || 'TV'} bulundu (${tvs[0].ip}).`)); return send(tvs[0].ip); }
+      found.replaceChildren(...tvs.map((tv) => {
+        const p = el('input', { placeholder: 'PIN', inputmode: 'numeric', maxlength: '4', style: 'width:90px' });
+        return el('div', { class: 'line' },
+          el('div', { class: 'row-text' }, el('b', {}, '📺 ' + (tv.name || 'TV')), el('small', {}, tv.ip + (tv.open ? '' : ' · TV ekranındaki PIN gerekli'))),
+          !tv.open && p, el('button', { class: 'btn primary', onclick: () => send(tv.ip, p.value) }, 'Gönder'));
+      }));
+    };
+    pin.onkeydown = (e) => e.key === 'Enter' && send(addr.value, pin.value);
     App.modal.open(el('h2', {}, '📺 Listeleri TV\'ye gönder'),
-      el('p', { class: 'small' }, 'TV\'de IPTV Oynatıcı uygulamasını açın: ilk açılışta (veya Ayarlar → TV uygulaması → "Bilgisayardan liste aktar") ekranda bir adres ve PIN görünür. Onları buraya yazın.'),
-      el('div', { class: 'm-actions' }, addr, pin, el('button', { class: 'btn primary', onclick: go }, 'Gönder')), msg,
+      el('p', { class: 'small' }, 'TV\'de IPTV Oynatıcı uygulamasını açın. TV, bilgisayarla aynı ev ağındaysa kendiliğinden bulunur.'),
+      found, msg,
+      el('details', {}, el('summary', { class: 'small' }, 'TV bulunamazsa: adresi elle yazın'),
+        el('p', { class: 'muted small' }, 'Adres ve PIN, TV\'deki uygulamada görünür (Ayarlar → TV uygulaması → Bilgisayardan liste aktar).'),
+        el('div', { class: 'm-actions' }, addr, pin, el('button', { class: 'btn', onclick: () => send(addr.value, pin.value) }, 'Gönder'))),
       el('p', { class: 'muted small' }, 'Listeleriniz, favorileriniz ve ayarlarınız yalnızca ev ağınızın içinden, doğrudan TV\'ye gider.'));
-    setTimeout(() => (addr.value ? pin : addr).focus(), 50);
+    scan();
   }
 
   function backupPanel() {

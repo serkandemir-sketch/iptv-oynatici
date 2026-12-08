@@ -37,6 +37,8 @@ class LocalServer(
 ) {
     var port = 0; private set
     val pin: String = (1000..9999).random().toString()
+    /** Programda henüz liste yokken aktarım PIN'siz kabul edilir (ilk kurulumda hiçbir şey yazmak gerekmesin). */
+    @Volatile var openImport = false
     private val pool = Executors.newCachedThreadPool()
     private var server: ServerSocket? = null
 
@@ -143,9 +145,10 @@ class LocalServer(
     private fun route(r: Req, out: OutputStream) {
         if (r.method == "OPTIONS") { head(out, 204, mapOf("Access-Control-Allow-Methods" to "GET, POST, OPTIONS")); return }
         // Bilgisayardan aktarım: aynı ağdaki cihazlardan da kabul edilir, PIN şart
-        if (r.path == "/api/hello") return json(out, 200, JSONObject().put("app", "iptv-oynatici-tv").put("version", appVersion))
+        if (r.path == "/api/hello") return json(out, 200, JSONObject().put("app", "iptv-oynatici-tv").put("version", appVersion)
+            .put("open", openImport).put("name", (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim()))
         if (r.path == "/api/import" && r.method == "POST") {
-            if (r.query["pin"] != pin) return json(out, 403, JSONObject().put("error", "PIN yanlış. TV ekranındaki PIN'i girin."))
+            if (!openImport && r.query["pin"] != pin) return json(out, 403, JSONObject().put("error", "PIN yanlış. TV ekranındaki PIN'i girin (TV'de Ayarlar → TV uygulaması)."))
             val ok = onImport(String(r.body, Charsets.UTF_8))
             return json(out, if (ok) 200 else 400, JSONObject().put("ok", ok))
         }

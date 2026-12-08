@@ -1,0 +1,85 @@
+# Android TV uygulamasını (APK) derler ve son sürümün sayfasına ekler. Kurulu TV uygulamaları buradan güncellenir.
+# Windows sürümü yayınlanınca çalışır; ayrıca birkaç saatte bir, son sürümde APK eksikse tamamlar
+# (ör. imza anahtarı sonradan eklendiyse). APK zaten varsa hiçbir şey yapmaz.
+#
+# Gerekli gizli ayar (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_B64  = imza anahtarı dosyasının (.jks) base64 hali
+# İsteğe bağlı: ANDROID_KEYSTORE_PASSWORD (yoksa varsayılan parola kullanılır; asıl gizli olan anahtar dosyasıdır)
+name: Android TV sürümü
+
+on:
+  workflow_run:
+    workflows: ['Windows sürümü yayınla']
+    types: [completed]
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android-tv.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-tv
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Gerekli mi?
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+        run: |
+          VER="v$(node -p "require('./package.json').version")"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::notice::ANDROID_KEYSTORE_B64 gizli ayarı henüz eklenmemiş; APK derlenmedi."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! gh release view "$VER" >/dev/null 2>&1; then
+            echo "::notice::$VER sürüm sayfası henüz yok."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if gh release view "$VER" --json assets --jq '.assets[].name' | grep -q '\.apk$'; then
+            echo "$VER için APK zaten yayınlanmış."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v5
+        if: steps.check.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: APK'yı derle
+        if: steps.check.outputs.skip != 'true'
+        working-directory: android
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$KEY_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          export ANDROID_KEYSTORE_PASSWORD="${KEY_PW:-iptv-oynatici}"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: APK'yı sürüm sayfasına ekle
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ steps.check.outputs.version }}"
+          cp android/app/build/outputs/apk/release/app-release.apk IPTV-Oynatici-TV.apk
+          gh release upload "$VER" IPTV-Oynatici-TV.apk --clobber
+          gh release edit "$VER" --notes "**Windows:** IPTV-Oynatici-Kurulum-${VER#v}.exe dosyasını indirip çalıştırın.
+          **Android TV:** IPTV-Oynatici-TV.apk dosyasını TV'ye kurun (Downloader uygulamasıyla veya USB bellekle).
+          Kurulu programlar bu sürüme kendiliğinden güncellenir."

@@ -110,6 +110,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(this@MainActivity, PlayerActivity::class.java).putExtra("data", json), 1)
         }
+        @JavascriptInterface fun setOpen(open: Boolean) { server.openImport = open }
         @JavascriptInterface fun checkUpdate() = updater.check(true)
         @JavascriptInterface fun installUpdate() = updater.install()
         @JavascriptInterface fun exitApp() = runOnUiThread { finish() }

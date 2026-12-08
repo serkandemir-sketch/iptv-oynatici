@@ -1,6 +1,10 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.2.1', [
+    '"TV\'ye gönder" TV\'yi ağda kendiliğinden buluyor; ilk aktarımda adres ve PIN yazmak gerekmiyor',
+    'TV uygulamasının kurulum dosyası artık her sürümde sabit adla yayınlanıyor (IPTV-Oynatici-TV.apk)',
+  ]],
   ['2.2.0', [
     'Android TV uygulaması: kumandayla kullanım, Android\'in kendi oynatıcısıyla akıcı görüntü, CH+/CH− ve rakamlarla kanal değiştirme',
     'Bilgisayardan TV\'ye tek seferde liste aktarma: Ayarlar → Yedekleme → "📺 TV\'ye gönder"',

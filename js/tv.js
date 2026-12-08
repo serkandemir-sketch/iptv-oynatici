@@ -56,7 +56,7 @@
   };
 
   /* ---------- Kumanda ile gezinme ---------- */
-  const SEL = 'button, a[href], input, select, textarea, summary, [tabindex], .lt-ch, .lt-prog, .card, .f-row, .sch, .theme, .lt-row';
+  const SEL = 'button, a[href], input, select, textarea, summary, [tabindex], .lt-ch, .lt-prog, .card, .f-row, .sch, .theme';
   const scope = () => {
     if ($('#modal').open) return $('#modal');
     const ctx = document.querySelector('.ctx:not([hidden])');
@@ -66,10 +66,14 @@
     if (e.disabled || e.closest('[hidden]') || e.getAttribute('tabindex') === '-2') return null;
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return null;
-    const x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
-    const hit = document.elementFromPoint(x, y);
-    if (!hit || !(hit === e || e.contains(hit) || hit.contains(e))) return null; // başka bir şeyin altında kalmış
-    return r;
+    // Ortası başka bir şeyin (ör. sabit kanal sütununun) altında kalmış olabilir: birkaç noktaya bak
+    const y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
+    for (const f of [0.5, 0.85, 0.15]) {
+      const x = Math.min(Math.max(r.left + r.width * f, 1), innerWidth - 1);
+      const hit = document.elementFromPoint(x, y);
+      if (hit && (hit === e || e.contains(hit) || hit.contains(e))) return r;
+    }
+    return null;
   }
   function candidates(cur) {
     const out = [];
@@ -84,14 +88,18 @@
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     let win = null, ws = Infinity;
     for (const [e, c] of candidates(cur)) {
-      let main, cross;
-      const hGap = Math.max(0, c.left - r.right, r.left - c.right), vGap = Math.max(0, c.top - r.bottom, r.top - c.bottom);
-      if (dir === 'down') { if (c.top < r.bottom - 4 || c.top + c.height / 2 <= cy) continue; main = c.top - r.bottom; cross = hGap; }
-      else if (dir === 'up') { if (c.bottom > r.top + 4 || c.top + c.height / 2 >= cy) continue; main = r.top - c.bottom; cross = hGap; }
-      else if (dir === 'right') { if (c.left < r.right - 4 || c.left + c.width / 2 <= cx) continue; main = c.left - r.right; cross = vGap; }
-      else { if (c.right > r.left + 4 || c.left + c.width / 2 >= cx) continue; main = r.left - c.right; cross = vGap; }
-      const off = dir === 'up' || dir === 'down' ? Math.abs(c.left + c.width / 2 - cx) : Math.abs(c.top + c.height / 2 - cy);
-      const s = Math.max(0, main) + cross * 4 + off * 0.05;
+      let main;
+      // Yön, merkezlere göre belirlenir: kısmen başka bir şeyin altında kalan uzun program kutularında da doğru çalışır
+      if (dir === 'down') { if (c.top < r.top + 2 || c.top + c.height / 2 <= cy) continue; main = c.top - r.bottom; }
+      else if (dir === 'up') { if (c.bottom > r.bottom - 2 || c.top + c.height / 2 >= cy) continue; main = r.top - c.bottom; }
+      else if (dir === 'right') { if (c.left < r.left + 2 || c.left + c.width / 2 <= cx) continue; main = c.left - r.right; }
+      else { if (c.right > r.right - 2 || c.left + c.width / 2 >= cx) continue; main = r.left - c.right; }
+      // Yan eksende ne kadar örtüşüyor? (Örtüşmeyenler — ör. sağa basınca üst satırdaki program — çok geride kalır)
+      const vert = dir === 'up' || dir === 'down';
+      const overlap = vert ? Math.min(r.right, c.right) - Math.max(r.left, c.left) : Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top);
+      const off = vert ? Math.abs(c.left + c.width / 2 - cx) : Math.abs(c.top + c.height / 2 - cy);
+      if (overlap <= 2 && main < 0) continue; // yan yana durmayan ve tam ötede olmayan: atla
+      const s = Math.max(0, main) + (overlap > 2 ? off * 0.3 : 5000 + off * 2);
       if (s < ws) { ws = s; win = e; }
     }
     return win;
@@ -126,6 +134,11 @@
   T.move = (dir) => {
     const cur = document.activeElement;
     if (!cur || cur === document.body || !scope().contains(cur) || !usable(cur)) return start();
+    // Kanal adından sağa: o kanalda şu an yayında olan programa git
+    if (dir === 'right' && cur.matches('.lt-ch')) {
+      const live = cur.parentElement.querySelector('.lt-prog.live');
+      if (live && usable(live)) return focus(live);
+    }
     const n = best(cur, dir);
     if (n) return focus(n);
     // Bu yönde görünen öğe yok: listeyi kaydırıp yeniden dene (uzun listeler ekranda tümüyle yer almaz)
@@ -203,15 +216,18 @@
   });
 
   /* ---------- Bilgisayardan liste aktarma ---------- */
+  // Henüz liste yokken bilgisayar TV'yi kendisi bulup PIN sormadan gönderebilir
+  const syncOpen = () => { try { A && A.setOpen && A.setOpen(!(App.sources.lists || []).length); } catch {} };
+  App.on('lists', syncOpen); App.on('data', syncOpen);
   const pair = () => { try { return JSON.parse(A.pairInfo()); } catch { return {}; } };
   T.pairBox = () => {
     const p = pair();
     if (!p.ip) return el('p', { class: 'muted' }, 'TV bir ağa bağlı görünmüyor. Wi-Fi veya kablo bağlantısını kontrol edin.');
     return el('div', { class: 'tv-pair' },
       el('ol', {},
-        el('li', {}, 'Bilgisayardaki IPTV Oynatıcı\'yı açın (aynı ev ağına bağlı olmalı).'),
-        el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye gönder" düğmesine basın.'),
-        el('li', {}, 'Açılan pencereye şunları yazın:')),
+        el('li', {}, 'Bilgisayardaki IPTV Oynatıcı\'yı açın (TV ile aynı ev ağında olmalı).'),
+        el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye gönder" düğmesine basın. TV kendiliğinden bulunur.'),
+        el('li', {}, 'TV bulunamazsa açılan pencereye şunları yazın:')),
       el('div', { class: 'tv-code' },
         el('div', {}, el('small', {}, 'TV adresi'), el('b', {}, p.ip + (p.port !== 38517 ? ':' + p.port : ''))),
         el('div', {}, el('small', {}, 'PIN'), el('b', {}, p.pin))),
@@ -261,6 +277,7 @@
 
   // İlk açılış: liste yoksa bilgisayardan aktarmayı öner
   window.addEventListener('load', () => setTimeout(() => {
+    syncOpen();
     if (A && !(App.sources.lists || []).length && !$('#modal').open) T.showPair();
     if (!document.activeElement || document.activeElement === document.body) start();
   }, 1500));

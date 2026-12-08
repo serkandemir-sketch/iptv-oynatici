@@ -340,6 +340,42 @@ async function subs(u, req, res) {
   } catch (e) { send(502, { error: 'Altyazı sunucusuna ulaşılamadı: ' + e.message }); }
 }
 
+/* ---------- Ağdaki TV uygulamasını bulma ----------
+ * Bilgisayarın bağlı olduğu yerel ağlarda (ör. 192.168.1.0/24) Android TV uygulamasının
+ * küçük sunucusunu (port 38517) arar. Böylece "TV'ye gönder" için adres yazmak gerekmez. */
+const TV_PORT = 38517;
+function tvHello(ip, timeout = 900) {
+  return new Promise((resolve) => {
+    const r = http.get({ host: ip, port: TV_PORT, path: '/api/hello', timeout }, (up) => {
+      let b = ''; up.setEncoding('utf8');
+      up.on('data', (d) => { b += d; if (b.length > 4096) up.destroy(); });
+      up.on('end', () => { try { const j = JSON.parse(b); resolve(j && j.app === 'iptv-oynatici-tv' ? { ip, port: TV_PORT, version: j.version, open: !!j.open, name: j.name || '' } : null); } catch { resolve(null); } });
+    });
+    r.on('timeout', () => r.destroy());
+    r.on('error', () => resolve(null));
+  });
+}
+async function tvScan() {
+  const nets = [];
+  for (const list of Object.values(require('os').networkInterfaces())) for (const a of list || []) {
+    if (a.family !== 'IPv4' && a.family !== 4) continue;
+    if (a.internal || !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)) continue;
+    const base = a.address.split('.').slice(0, 3).join('.');
+    if (!nets.includes(base)) nets.push(base);
+  }
+  // Test veya özel ağlar için: TV_SCAN_SUBNETS=192.168.1,10.0.0
+  if (process.env.TV_SCAN_SUBNETS) nets.splice(0, nets.length, ...process.env.TV_SCAN_SUBNETS.split(',').map((x) => x.trim()).filter(Boolean));
+  // Ev ağları genelde 192.168.x.x: önce onlar
+  nets.sort((x, y) => (y.startsWith('192.168.') ? 1 : 0) - (x.startsWith('192.168.') ? 1 : 0));
+  const ips = [];
+  for (const base of nets.slice(0, 4)) for (let i = 1; i < 255; i++) ips.push(base + '.' + i);
+  const found = []; let next = 0;
+  await Promise.all(Array.from({ length: 96 }, async () => {
+    while (next < ips.length) { const r = await tvHello(ips[next++]); if (r) found.push(r); }
+  }));
+  return found;
+}
+
 function fail(res, code, msg) {
   if (res.headersSent) return res.destroy();
   res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
@@ -371,6 +407,9 @@ function createServer(root = ROOT) {
     }
     if (u.pathname === '/live') return live(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', req, res,
       { slot: (u.searchParams.get('slot') || '0').slice(0, 4), once: u.searchParams.get('once') === '1' });
+    if (u.pathname === '/api/tvscan') {
+      return tvScan().then((tvs) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify({ tvs })); });
+    }
     if (u.pathname === '/api/livelog') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(liveLog)); }
     if (u.pathname.startsWith('/api/subs/')) return subs(u, req, res);
     if (u.pathname === '/api/probe') return probe(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', res);

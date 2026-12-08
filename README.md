@@ -53,13 +53,12 @@ Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
 
 ## Android TV'ye kurulum
 
-1. [Sürümler](https://github.com/serkandemir-sketch/iptv-oynatici/releases/latest) sayfasındaki
-   **IPTV-Oynatici-TV-x.y.z.apk** dosyasını TV'ye kurun. En kolayı TV'deki **Downloader** uygulamasıdır:
-   adres olarak sürüm sayfasındaki APK bağlantısını yazın. USB bellekle de kurabilirsiniz.
-   (TV "bilinmeyen kaynaklardan yükleme" izni ister; bir kez açmanız yeterli.)
-2. Uygulamayı ilk açtığınızda ekranda bir **TV adresi** ve **PIN** görünür. Bilgisayardaki programda
-   **Ayarlar → Yedekleme → 📺 TV'ye gönder** ile bunları yazın: listeleriniz, favorileriniz ve
-   ayarlarınız TV'ye geçer. Bilgisayar ve TV aynı ev ağında olmalıdır.
+1. **IPTV-Oynatici-TV.apk** dosyasını TV'ye kurun. En kolayı TV'deki **Downloader** uygulamasıdır; adres:
+   `github.com/serkandemir-sketch/iptv-oynatici/releases/latest/download/IPTV-Oynatici-TV.apk`
+   USB bellekle de kurabilirsiniz. (TV "bilinmeyen kaynaklardan yükleme" izni ister; bir kez açmanız yeterli.)
+2. Uygulamayı TV'de açın, bilgisayardaki programda **Ayarlar → Yedekleme → 📺 TV'ye gönder**'e basın.
+   TV ağda kendiliğinden bulunur; listeleriniz, favorileriniz ve ayarlarınız TV'ye geçer.
+   (Bulunamazsa TV ekranındaki adres ve PIN elle yazılabilir. Bilgisayar ve TV aynı ev ağında olmalıdır.)
 3. Kumanda: ok tuşlarıyla gezinin, OK ile seçin; OK'a **basılı tutunca** kanal menüsü açılır.
    Yayında yukarı/aşağı veya CH+/CH− kanal değiştirir, rakamlarla kanal numarası girilir,
    OK ile ses ve altyazı seçilir, Geri ile listeye dönülür.
@@ -115,6 +114,11 @@ veren (CORS) yayınlar çalışır.
 - Bazı IPTV sağlayıcıları belirli bir oynatıcı kimliği ister. Gerekirse **Ayarlar → Oynatma ve bağlantı** bölümünden User-Agent girebilirsiniz.
 
 ## Yeni sürüm yayınlama (geliştirici)
+
+Android TV APK'sı ayrı bir iş akışıyla (`android-tv.yml`) derlenip aynı sürüm sayfasına eklenir. Bunun için
+depoda bir kez `ANDROID_KEYSTORE_B64` gizli ayarı (imza anahtarının base64 hali) tanımlanmalıdır; anahtar
+hep aynı kalmalıdır, yoksa kurulu TV uygulamaları güncellenemez.
+
 
 1. `package.json` içindeki `version` değerini artırın (ör. `2.0.1`).
 2. Değişikliği `main` dalına gönderin.
