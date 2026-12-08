@@ -20,7 +20,7 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Bu sürüm zaten yayınlandı mı?
         id: check
@@ -35,7 +35,7 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.check.outputs.skip != 'true'
         with:
           node-version: 22
@@ -43,6 +43,17 @@ jobs:
 
       - run: npm ci
         if: steps.check.outputs.skip != 'true'
+
+      - name: Sürüm etiketini oluştur (${{ steps.check.outputs.version }})
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
+        run: |
+          VER="${{ steps.check.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$VER" >/dev/null; then
+            git tag "$VER" && git push origin "$VER"
+          fi
 
       - name: Kurulum dosyasını derle ve yayınla (${{ steps.check.outputs.version }})
         if: steps.check.outputs.skip != 'true'
