@@ -22,6 +22,7 @@ import org.json.JSONObject
 
 /** Ana ekran: masaüstündeki arayüzün aynısı (WebView), TV kumandasıyla kullanılacak şekilde. */
 class MainActivity : Activity() {
+    companion object { private var renderCrashes = 0 }
     private lateinit var web: WebView
     private lateinit var server: LocalServer
     private lateinit var updater: Updater
@@ -52,6 +53,16 @@ class MainActivity : Activity() {
         }
         web.webViewClient = object : WebViewClient() {
             @Deprecated("Deprecated in Java")
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                if (view !== web) return true
+                (web.parent as? android.view.ViewGroup)?.removeView(web)
+                web.destroy()
+                if (++renderCrashes > 3) { finish(); return true }
+                Toast.makeText(this@MainActivity, "Ekran yeniden yükleniyor…", Toast.LENGTH_SHORT).show()
+                recreate()
+                return true
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
                 if (url.startsWith("http://127.0.0.1")) return false
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
@@ -63,7 +74,8 @@ class MainActivity : Activity() {
         web.isFocusable = true; web.isFocusableInTouchMode = true
         setContentView(web)
         web.requestFocus(View.FOCUS_DOWN)
-        web.loadUrl("http://127.0.0.1:$port/index.html")
+        val debugUrl = if (BuildConfig.DEBUG) intent.getStringExtra("debugUrl") else null
+        web.loadUrl(debugUrl ?: "http://127.0.0.1:$port/index.html")
 
         checkWebView()
         h.postDelayed({ updater.check(false) }, 10000)
