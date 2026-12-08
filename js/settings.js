@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.0.4';
+  const VERSION = '2.0.5';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -163,11 +163,19 @@
       el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0), FFmpeg (GPL 3.0).'));
   }
 
+  function changelogPanel() {
+    const [first, ...rest] = App.changelog;
+    const block = ([v, notes]) => el('div', { class: 'cl' }, el('b', {}, 'Sürüm ' + v), el('ul', { class: 'small' }, ...notes.map((n) => el('li', {}, n))));
+    const more = el('div', { hidden: '' }, ...rest.map(block));
+    return panel('Sürüm notları', block(first), more,
+      rest.length && el('button', { class: 'btn', onclick: (e) => { more.hidden = !more.hidden; e.target.textContent = more.hidden ? 'Önceki sürümler' : 'Gizle'; } }, 'Önceki sürümler'));
+  }
+
   function render() {
     if (App.view.current !== 'settings') return;
     const y = $('#view-settings').scrollTop;
     $('#settings').replaceChildren(listsPanel(), epgPanel(), panel('Görünüm ve temalar', App.themes.panel()),
-      playbackPanel(), notifPanel(), sportsPanel(), backupPanel(), aboutPanel());
+      playbackPanel(), App.subs.panel(), notifPanel(), sportsPanel(), backupPanel(), changelogPanel(), aboutPanel());
     $('#view-settings').scrollTop = y;
   }
   function updateText(u) {

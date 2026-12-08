@@ -23,13 +23,31 @@
   <main class="views">
     <!-- CANLI TV -->
     <section class="view" id="view-live">
-      <aside class="sidebar">
-        <input id="liveSearch" type="search" placeholder="Kanal ara…  ( / )" autocomplete="off">
-        <select id="liveGroup"></select>
-        <div id="liveList" class="vlist" tabindex="0"></div>
-        <p id="liveCount" class="muted small"></p>
+      <aside class="cats">
+        <div class="cats-quick">
+          <button class="cat" data-g="★ Favoriler"><span>⭐</span><b>Favoriler</b><i id="cntFav"></i></button>
+          <button class="cat" data-g="🕘 Son izlenenler"><span>🕘</span><b>Son izlenenler</b><i id="cntHist"></i></button>
+          <button class="cat" id="catRec"><span>⏺</span><b>Kayıtlar</b><i id="cntRec"></i></button>
+        </div>
+        <div class="cats-head"><b>Kategoriler</b><i id="cntCats"></i></div>
+        <input id="catSearch" type="search" placeholder="Kategori ara" autocomplete="off">
+        <div id="catList" class="cat-list"></div>
       </aside>
-      <div class="stage-slot"></div>
+      <div class="live-main">
+        <div class="live-top">
+          <div class="stage-slot"></div>
+          <div id="liveInfo" class="live-info"></div>
+        </div>
+        <div class="live-bottom">
+          <div class="live-bar">
+            <input id="liveSearch" type="search" placeholder="Kanal ara…  ( / )" autocomplete="off">
+            <select id="liveGroup" class="mobile-only"></select>
+            <button class="btn" id="liveNow">Şimdi</button>
+            <span id="liveCount" class="muted small"></span>
+          </div>
+          <div id="liveList" class="ltable" tabindex="0"></div>
+        </div>
+      </div>
     </section>
 
     <!-- TV REHBERİ -->
@@ -123,6 +141,7 @@
       <div class="np-btns">
         <button class="icon" id="btnRec" title="Kaydet">⏺</button>
         <button class="icon" id="btnFav" title="Favori">☆</button>
+        <button class="icon" id="btnSubs" title="Altyazı" hidden>CC</button>
         <button class="icon" id="btnInfo" title="Yayın bilgisi">ℹ</button>
         <button class="icon" id="btnPip" title="Resim içinde resim">⧉</button>
         <button class="icon" id="btnTheater" title="Büyüt / küçült">⛶</button>
@@ -147,6 +166,8 @@
   <script src="js/downloads.js"></script>
   <script src="js/reminders.js"></script>
   <script src="js/themes.js"></script>
+  <script src="js/subtitles.js"></script>
+  <script src="js/changelog.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/app.js"></script>
 </body>

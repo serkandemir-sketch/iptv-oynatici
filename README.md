@@ -19,6 +19,7 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Sınırsız film ve dizi** | Afişli film ve dizi bölümleri, kategoriler, arama, sezon/bölüm listesi, **kaldığın yerden devam**, sıradaki bölüme geçiş. |
 | **Film ve dizi indirme** | ⬇ ile indirin, **İndirilenler** bölümünden internetsiz izleyin veya bilgisayarınıza dosya olarak kaydedin. |
 | **Program hatırlatıcıları** | Rehberde programa tıklayıp 🔔 ile hatırlatıcı kurun; başlamadan önce bildirim gelir. |
+| **Altyazı** | Altyazısı olmayan film ve dizilerde OpenSubtitles.com üzerinde çevrim içi arama (ücretsiz API anahtarıyla) ve bilgisayardan `.srt` / `.vtt` yükleme. Zamanlama kaydırılabilir. |
 | **Sınırsız favori** | Kanal, film ve dizileri favorilere ekleyin. |
 | **Temalar** | 8 hazır tema (açık tema dahil) ve kendi renklerinizle **özel tema** oluşturma. |
 | **Diğer** | Son izlenenler, resim içinde resim, ayarları yedekleme/geri yükleme, mobil uyumlu arayüz. |

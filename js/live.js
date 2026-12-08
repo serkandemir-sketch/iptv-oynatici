@@ -1,54 +1,117 @@
-/* Canlı TV: sanal kaydırmalı kanal listesi. MIT Lisansı. */
+/* Canlı TV: kategoriler, oynatıcı + yayın bilgisi, rehberli kanal listesi. MIT Lisansı. */
 'use strict';
 (() => {
   const { $, el } = App;
-  const ROW = 56;
+  const ROW = 54, CHW = 360, HW = 300, HEAD = 30, H = 3600e3, HOURS = 30;
   const ALL = 'Tüm kanallar', FAV = '★ Favoriler', HIST = '🕘 Son izlenenler';
-  const list = $('#liveList'), search = $('#liveSearch'), group = $('#liveGroup');
-  const spacer = el('div', { style: 'position:relative' });
-  let drawn = '';
-  list.append(spacer);
+  const list = $('#liveList'), search = $('#liveSearch'), groupSel = $('#liveGroup');
+  const catList = $('#catList'), catSearch = $('#catSearch'), info = $('#liveInfo');
+  const inner = el('div', { class: 'lt-inner' });
+  const head = el('div', { class: 'lt-head' }), rowsBox = el('div'), nowLine = el('div', { class: 'lt-now' });
+  inner.append(head, rowsBox, nowLine);
+  list.append(inner);
+  let drawn = '', start = 0, hasEpg = false;
+
+  const x = (t) => CHW + ((t - start) / H) * HW;
+  const tags = (name) => [...new Set((name.match(/\b(4K|UHD|FHD|HD|SD|HEVC|H265|RAW)\b/gi) || []).map((t) => t.toUpperCase()))];
 
   const L = (App.live = {
     items: [],
+    group: App.prefs.get('liveGroup', ALL),
     byUrl(url) { return App.sources.data.live.find((c) => c.url === url); },
+
+    /* ---------- Kategoriler ---------- */
     refreshGroups() {
-      const prev = group.value || App.prefs.get('liveGroup', ALL);
-      const gs = [...new Set(App.sources.data.live.map((c) => c.group))];
-      group.replaceChildren(...[ALL, FAV, HIST, ...gs].map((g) => new Option(g, g)));
-      group.value = [...group.options].some((o) => o.value === prev) ? prev : ALL;
+      const counts = new Map();
+      for (const c of App.sources.data.live) counts.set(c.group, (counts.get(c.group) || 0) + 1);
+      this.groups = [...counts];
+      const valid = [ALL, FAV, HIST, ...counts.keys()];
+      if (!valid.includes(this.group)) this.group = ALL;
+      groupSel.replaceChildren(...valid.map((g) => new Option(g, g)));
+      groupSel.value = this.group;
+      this.drawCats();
     },
+    drawCats() {
+      const q = App.norm(catSearch.value);
+      const live = App.sources.data.live;
+      $('#cntFav').textContent = live.filter((c) => App.favs.has(c)).length || '';
+      $('#cntHist').textContent = App.prefs.get('history', []).length || '';
+      $('#cntCats').textContent = (this.groups || []).length || '';
+      const rows = [el('button', { class: 'cat' + (this.group === ALL ? ' active' : ''), 'data-g': ALL },
+        el('b', {}, 'Tüm kanallar'), el('i', {}, live.length || ''))];
+      for (const [g, n] of this.groups || []) {
+        if (q && !App.norm(g).includes(q)) continue;
+        rows.push(el('button', { class: 'cat' + (this.group === g ? ' active' : ''), 'data-g': g, title: g }, el('b', {}, g), el('i', {}, n)));
+      }
+      catList.replaceChildren(...rows);
+      for (const b of document.querySelectorAll('.cats-quick .cat[data-g]')) b.classList.toggle('active', b.dataset.g === this.group);
+    },
+    setGroup(g) {
+      if (g === this.group) return;
+      this.group = g; groupSel.value = g;
+      App.prefs.set('liveGroup', g); list.scrollTop = 0;
+      this.drawCats(); this.filter(); this.syncRail();
+    },
+
+    /* ---------- Kanal listesi ve rehber ---------- */
     filter() {
-      const q = App.norm(search.value), g = group.value;
+      const q = App.norm(search.value), g = this.group;
       let src = App.sources.data.live;
       if (g === HIST) src = App.prefs.get('history', []).map((u) => this.byUrl(u)).filter(Boolean);
       this.items = src.filter((c) =>
         (g === ALL || g === HIST || (g === FAV ? App.favs.has(c) : c.group === g)) &&
         (!q || App.norm(c.name).includes(q)));
-      spacer.style.height = this.items.length * ROW + 'px';
+      hasEpg = this.items.some((c) => App.epg.progs(c).length);
+      start = Math.floor((Date.now() - 2 * H) / H) * H;
+      list.classList.toggle('no-epg', !hasEpg);
+      inner.style.width = hasEpg ? CHW + HOURS * HW + 'px' : '100%';
+      inner.style.height = HEAD + this.items.length * ROW + 'px';
+      const ticks = [el('div', { class: 'corner' }, hasEpg ? 'Kanallar' : '')];
+      if (hasEpg) for (let i = 0; i < HOURS * 2; i++) {
+        const t = start + i * H / 2, d = new Date(t);
+        ticks.push(el('div', { class: 'lt-tick' + (d.getMinutes() ? ' half' : ''), style: `left:${x(t)}px` },
+          (d.getHours() === 0 && !d.getMinutes() ? App.fmtDay(t) + ' ' : '') + App.fmtTime(t)));
+      }
+      head.replaceChildren(...ticks);
+      nowLine.hidden = !hasEpg;
+      nowLine.style.height = this.items.length * ROW + 'px';
+      this.placeNow();
       $('#liveCount').textContent = g === FAV && !this.items.length && !q
-        ? 'Henüz favori kanalınız yok. Bir kanalı açıp oynatıcıdaki ☆ düğmesine basarak ekleyin.'
+        ? 'Henüz favori kanalınız yok. Kanal satırındaki ♡ ile ekleyin.'
         : App.sources.data.live.length
-        ? `${this.items.length} / ${App.sources.data.live.length} kanal` : 'Henüz kanal yok. Ayarlar → Çalma listeleri bölümünden ekleyin.';
+        ? `${this.items.length} kanal` : 'Henüz kanal yok. Ayarlar → Çalma listeleri bölümünden ekleyin.';
       this.draw();
     },
+    placeNow() { nowLine.style.left = x(Date.now()) + 'px'; },
+    jumpNow() { list.scrollLeft = Math.max(0, x(Date.now()) - CHW - HW * 0.75); },
     draw(force = true) {
-      const top = list.scrollTop, h = list.clientHeight || 800;
-      const from = Math.max(0, Math.floor(top / ROW) - 5), to = Math.min(this.items.length, Math.ceil((top + h) / ROW) + 5);
+      const top = list.scrollTop - HEAD, h = list.clientHeight || 600;
+      const from = Math.max(0, Math.floor(top / ROW) - 4), to = Math.min(this.items.length, Math.ceil((top + h) / ROW) + 4);
       if (!force && drawn === from + ':' + to) return;
       drawn = from + ':' + to;
-      const cur = App.player.item && App.player.item.url;
+      const cur = App.player.item && App.player.item.url, now = Date.now(), end = start + HOURS * H;
       const rows = [];
       for (let i = from; i < to; i++) {
-        const c = this.items[i];
+        const c = this.items[i], fav = App.favs.has(c);
         const { cur: p } = App.epg.nowNext(c);
-        rows.push(el('div', { class: 'row' + (c.url === cur ? ' active' : ''), style: `top:${i * ROW}px`, 'data-i': i },
-          el('span', { class: 'num' }, c.num || i + 1),
-          App.logo(c.logo, c.name),
-          el('div', { class: 'row-text' }, el('b', {}, c.name), p && el('small', {}, `${App.fmtTime(p.s)} ${p.t}`)),
-          App.favs.has(c) && el('span', { class: 'star' }, '★')));
+        const row = el('div', { class: 'lt-row' + (c.url === cur ? ' active' : ''), style: `top:${HEAD + i * ROW}px`, 'data-i': i },
+          el('div', { class: 'lt-ch' },
+            el('span', { class: 'num' }, c.num || i + 1),
+            App.logo(c.logo, c.name),
+            el('div', { class: 'row-text', title: c.name }, el('b', {}, c.name), !hasEpg && p && el('small', {}, `${App.fmtTime(p.s)} ${p.t}`)),
+            ...tags(c.name).filter((t) => t !== 'RAW').slice(0, 1).map((t) => el('span', { class: 'tag' }, t)),
+            el('button', { class: 'heart' + (fav ? ' on' : ''), title: fav ? 'Favorilerden çıkar' : 'Favorilere ekle', 'data-fav': i }, fav ? '♥' : '♡')));
+        if (hasEpg) for (const q of App.epg.progs(c)) {
+          if (q.e <= start || q.s >= end) continue;
+          const l = x(Math.max(q.s, start)), w = Math.max(4, x(Math.min(q.e, end)) - l);
+          const live = q.s <= now && q.e > now;
+          row.append(el('div', { class: 'lt-prog' + (live ? ' live' : q.e <= now ? ' past' : ''), style: `left:${l}px;width:${w - 2}px`, title: q.t, 'data-p': q.s },
+            App.reminders.has(c, q) && el('span', { class: 'bell' }, App.reminders.has(c, q) === 'record' ? '⏺' : '🔔'),
+            el('b', {}, (live ? '▸ ' : '') + q.t), el('small', {}, `${App.fmtTime(q.s)} – ${App.fmtTime(q.e)}`)));
+        }
+        rows.push(row);
       }
-      spacer.replaceChildren(...rows);
+      rowsBox.replaceChildren(...rows);
     },
     step(d) {
       if (!this.items.length) return;
@@ -59,20 +122,17 @@
       this.reveal(i);
     },
     reveal(i) {
-      const y = i * ROW;
-      if (y < list.scrollTop || y > list.scrollTop + list.clientHeight - ROW) list.scrollTop = y - list.clientHeight / 2;
+      const y = HEAD + i * ROW;
+      if (y < list.scrollTop + HEAD || y > list.scrollTop + list.clientHeight - ROW) list.scrollTop = y - list.clientHeight / 2;
       this.draw();
     },
     /** Kenar menüsündeki "Favoriler" ve "Canlı TV" düğmeleri. */
     showFavorites(on) {
-      if (on && group.value !== FAV) { App.prefs.set('liveGroupBeforeFav', group.value); group.value = FAV; }
-      else if (!on && group.value === FAV) group.value = App.prefs.get('liveGroupBeforeFav', ALL) === FAV ? ALL : App.prefs.get('liveGroupBeforeFav', ALL);
-      else return;
-      if (![...group.options].some((o) => o.value === group.value)) group.value = ALL;
-      App.prefs.set('liveGroup', group.value); list.scrollTop = 0; this.filter();
+      if (on && this.group !== FAV) { App.prefs.set('liveGroupBeforeFav', this.group); this.setGroup(FAV); }
+      else if (!on && this.group === FAV) { const g = App.prefs.get('liveGroupBeforeFav', ALL); this.setGroup(g === FAV ? ALL : g); }
     },
     syncRail() {
-      const live = App.view.current === 'live', fav = live && group.value === FAV;
+      const live = App.view.current === 'live', fav = live && this.group === FAV;
       $('#railFavs').classList.toggle('active', fav);
       $('#railLive').classList.toggle('active', live && !fav);
     },
@@ -80,23 +140,88 @@
       const i = this.items.findIndex((c) => Number(c.num) === n);
       if (i >= 0) { App.player.play(this.items[i]); this.reveal(i); }
     },
+
+    /* ---------- Oynatıcının yanındaki yayın bilgisi ---------- */
+    drawInfo() {
+      const c = App.player.item;
+      if (!c || c.kind !== 'live') {
+        info.replaceChildren(el('div', { class: 'li-empty' }, App.sources.data.live.length
+          ? 'İzlemek için aşağıdan bir kanal seçin.' : 'Başlamak için Ayarlar → Çalma listeleri bölümünden listenizi ekleyin.'));
+        return;
+      }
+      const now = Date.now(), { cur: p } = App.epg.nowNext(c);
+      const dayEnd = new Date(); dayEnd.setHours(23, 59, 59, 999);
+      const upcoming = App.epg.progs(c).filter((q) => q.s > now && q.s <= Math.max(+dayEnd, now + 6 * H)).slice(0, 10);
+      const fav = App.favs.has(c), rec = App.recorder && App.recorder.active;
+      const parts = [
+        el('div', { class: 'li-head' },
+          App.logo(c.logo, c.name),
+          el('div', { class: 'row-text' }, el('b', {}, c.name),
+            el('small', {}, [c.group, ...tags(c.name)].filter(Boolean).join(' · '))),
+          el('button', { class: 'heart big' + (fav ? ' on' : ''), title: 'Favori', onclick: () => App.favs.toggle(c) }, fav ? '♥' : '♡')),
+      ];
+      if (p) {
+        const left = Math.max(0, Math.round((p.e - now) / 60e3));
+        parts.push(
+          el('div', { class: 'li-label' }, 'ŞİMDİ OYNATILIYOR'),
+          el('h2', { class: 'li-title' }, p.t),
+          el('div', { class: 'li-time' }, el('span', {}, `${App.fmtTime(p.s)} – ${App.fmtTime(p.e)}`),
+            el('b', {}, left >= 60 ? `${Math.floor(left / 60)} sa ${left % 60} dk kaldı` : `${left} dk kaldı`)),
+          el('div', { class: 'progress li-prog' }, el('i', { style: `width:${Math.min(100, ((now - p.s) / (p.e - p.s)) * 100)}%` })),
+          p.d && el('p', { class: 'li-desc' }, p.d));
+      } else {
+        parts.push(el('p', { class: 'muted small li-gap' }, App.epg.loading ? 'Rehber yükleniyor…' : 'Bu kanal için rehber bilgisi yok.'));
+      }
+      parts.push(el('div', { class: 'li-actions' },
+        el('button', { class: 'btn rec' + (rec ? ' on' : ''), onclick: () => $('#btnRec').click() }, rec ? '■ Kaydı durdur' : '● Kaydet'),
+        p && el('button', { class: 'btn', onclick: () => App.reminders.add(c, p, 'record') }, '⏺ Program bitene kadar kaydet')));
+      if (upcoming.length) {
+        parts.push(el('div', { class: 'li-label' }, 'SIRADAKİ PROGRAMLAR'),
+          el('div', { class: 'li-next' }, ...upcoming.map((q) => {
+            const r = App.reminders.has(c, q);
+            return el('div', { class: 'li-row' },
+              el('span', { class: 'muted' }, App.fmtTime(q.s)), el('b', { title: q.d || q.t }, q.t),
+              el('button', { class: 'icon sm' + (r ? ' on' : ''), title: r ? 'Hatırlatıcıyı kaldır' : 'Hatırlat',
+                onclick: () => { r ? App.reminders.remove(c, q) : App.reminders.add(c, q, 'remind'); L.drawInfo(); } }, r === 'record' ? '⏺' : '🔔'));
+          })));
+      }
+      info.replaceChildren(...parts);
+    },
   });
 
+  /* ---------- Olaylar ---------- */
   let raf = 0;
   list.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => L.draw(false)); });
   list.addEventListener('click', (e) => {
-    const r = e.target.closest('.row'); if (r) App.player.play(L.items[+r.dataset.i]);
+    const heart = e.target.closest('[data-fav]');
+    if (heart) { App.favs.toggle(L.items[+heart.dataset.fav]); return; }
+    const row = e.target.closest('.lt-row'); if (!row) return;
+    const c = L.items[+row.dataset.i];
+    const pe = e.target.closest('.lt-prog');
+    if (pe) {
+      const q = App.epg.progs(c).find((x) => x.s === +pe.dataset.p);
+      if (q && q.s > Date.now()) return App.guide.show(c, q); // ileri tarihli program: hatırlatıcı / kayıt penceresi
+    }
+    App.player.play(c);
   });
+  catList.addEventListener('click', (e) => { const b = e.target.closest('.cat'); if (b) L.setGroup(b.dataset.g); });
+  for (const b of document.querySelectorAll('.cats-quick .cat[data-g]')) b.onclick = () => L.setGroup(b.dataset.g);
+  $('#catRec').onclick = () => App.view.show('downloads');
+  catSearch.addEventListener('input', App.debounce(() => L.drawCats(), 120));
+  groupSel.addEventListener('change', () => L.setGroup(groupSel.value));
   search.addEventListener('input', App.debounce(() => L.filter(), 150));
-  group.addEventListener('change', () => { App.prefs.set('liveGroup', group.value); list.scrollTop = 0; L.filter(); L.syncRail(); });
+  $('#liveNow').onclick = () => L.jumpNow();
 
-  App.on('data', () => { L.refreshGroups(); L.filter(); L.syncRail(); });
-  App.on('favs', () => L.filter());
-  App.on('epg', () => L.draw());
-  App.on('play', () => L.draw());
+  App.on('data', () => { L.refreshGroups(); L.filter(); L.syncRail(); L.drawInfo(); requestAnimationFrame(() => L.jumpNow()); });
+  App.on('favs', () => { L.drawCats(); L.filter(); L.drawInfo(); });
+  App.on('epg', () => { L.filter(); L.drawInfo(); requestAnimationFrame(() => L.jumpNow()); });
+  App.on('reminders', () => { L.draw(); L.drawInfo(); });
+  App.on('play', () => { L.draw(); L.drawInfo(); $('#cntHist').textContent = App.prefs.get('history', []).length || ''; });
+  App.on('recording', () => L.drawInfo());
   App.on('view', (v) => { L.syncRail(); if (v === 'live') requestAnimationFrame(() => L.draw()); });
   window.addEventListener('resize', () => L.draw());
-  setInterval(() => App.view.current === 'live' && L.draw(), 60000);
+  setInterval(() => { if (App.view.current === 'live') { L.placeNow(); L.draw(); L.drawInfo(); } }, 30000);
+  L.drawInfo();
 
   /* ---------- Klavye / kumanda ---------- */
   let numBuf = '', numTimer;

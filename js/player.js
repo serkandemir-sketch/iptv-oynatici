@@ -126,6 +126,7 @@
       const a = this.attempts[this.idx];
       if (!a) return this.status('Bu yayın açılamadı.');
       this.destroyEngine();
+      this.playStart = null;
       const gen = this.gen;
       const mine = () => gen === this.gen && this.attempts[this.idx] === a;
       const src = new URL(App.net.wrap(a.url), location.href).href;
@@ -200,6 +201,12 @@
     },
     reconnect() {
       if (this.reconnectTimer) return; // aynı anda gelen birden fazla hata tek yeniden bağlanma yapsın
+      // Aynı yöntem görüntü veremeden iki kez koptuysa sıradaki yöntemi dene (ör. FFmpeg → tarayıcı oynatıcısı)
+      if (this.retries >= 2 && this.idx < this.attempts.length - 1) {
+        this.note('Bu yöntem görüntü vermedi, başka yöntem deneniyor');
+        this.retries = 0; this.idx++; this.started = false;
+        return this.start();
+      }
       if (this.retries++ > 5) return this.status('Bağlantı koptu. Tekrar denemek için kanala tıklayın.');
       this.status('Bağlantı koptu, yeniden bağlanılıyor…');
       this.note('Yeniden bağlanılıyor');
@@ -272,14 +279,13 @@
   video.addEventListener('playing', () => {
     clearTimeout(P.stallTimer);
     if (!P.started && P.item) {
-      P.started = true; P.retries = 0;
+      P.started = true;
       const t = P.resumeFrom(P.item);
       if (t && P.item.kind !== 'live') {
         video.currentTime = t;
         App.toast(`Kaldığınız yerden (${App.fmtDur(t)}) devam ediliyor.`, { action: 'Baştan başla', onAction: () => { video.currentTime = 0; } });
       }
     }
-    P.retries = 0;
     P.updateEpg();
     if (P.item && P.item.kind !== 'live') P.status('Oynatılıyor');
   });
@@ -310,7 +316,12 @@
   video.addEventListener('ended', () => {
     if (P.item && P.item.kind === 'live') { P.note('Oynatıcı yayının bittiğini bildirdi'); P.reconnect(); }
   });
-  video.addEventListener('timeupdate', () => P.saveProgress());
+  video.addEventListener('timeupdate', () => {
+    P.saveProgress();
+    // Yeniden bağlanma sayacı yalnızca görüntü gerçekten ilerleyince sıfırlanır (0:00'da takılan yayın döngüye girmesin)
+    if (P.playStart == null) P.playStart = video.currentTime;
+    else if (P.retries && video.currentTime - P.playStart > 5) P.retries = 0;
+  });
   video.addEventListener('pause', () => P.saveProgress(true));
   setInterval(() => P.updateEpg(), 30000);
   App.on('epg', () => P.updateEpg());
@@ -412,14 +423,14 @@
         $('#recBadge span').textContent = App.fmtDur((Date.now() - this._started) / 1000);
         if (this.active && this.active.stopAt && Date.now() >= this.active.stopAt) this.stop('Zamanlanmış kayıt tamamlandı.');
       }, 1000);
-      App.toast('Kayıt başladı.');
+      App.toast('Kayıt başladı.'); App.emit('recording', true);
       return true;
     },
     stop(msg) {
       if (!this.active) return;
       try { this.active.rec.stop(); } catch {}
       this.active = null; clearInterval(this.timer);
-      $('#recBadge').hidden = true; $('#btnRec').classList.remove('rec-on');
+      $('#recBadge').hidden = true; $('#btnRec').classList.remove('rec-on'); App.emit('recording', false);
       App.toast(msg || 'Kayıt İndirilenler bölümüne kaydedildi.', { action: 'Göster', onAction: () => App.view.show('downloads') });
     },
   });

@@ -1,0 +1,30 @@
+/* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
+'use strict';
+App.changelog = [
+  ['2.0.5', [
+    'Yeni canlı TV ekranı: solda kategoriler, üstte oynatıcı ve yanında yayın bilgisi, altta kanallar ve rehber yan yana',
+    'Uzun kanal adları artık iki satıra sığıyor',
+    'Filmler ve diziler için çevrim içi altyazı arama (OpenSubtitles) ve bilgisayardan altyazı yükleme',
+    'Altyazı zamanlamasını ileri/geri kaydırma',
+    'Bir yöntem görüntü veremezse oynatıcı kendiliğinden başka yöntemi deniyor',
+    'Ayarlar\'a sürüm notları eklendi',
+  ]],
+  ['2.0.4', [
+    'Canlı yayınlar FFmpeg ile açılıyor: tek bağlantı, kopmada görüntü kesilmeden yeniden bağlanma',
+    'AC-3 sesli kanallar çalışıyor',
+    'Arabellek ve oynatıcı seçimi ayarları kaldırıldı, kanal doğrudan canlıya geçiyor',
+  ]],
+  ['2.0.3', ['Güncellemeler sihirbaz ekranı olmadan, program içinde sessizce kuruluyor']],
+  ['2.0.2', [
+    'Takılma ve 10 saniye sonra siyah ekran sorunlarına düzeltmeler',
+    'Oynatıcıya ℹ yayın bilgisi (tanılama) paneli eklendi',
+  ]],
+  ['2.0.1', ['Kenar menüsüne yalnızca favori kanalları gösteren ⭐ Favoriler düğmesi eklendi']],
+  ['2.0.0', [
+    'Windows uygulaması (.exe): Node.js kurmaya gerek yok',
+    'Program içinden otomatik güncelleme',
+  ]],
+  ['1.0.0', [
+    'İlk sürüm: sınırsız liste (M3U, Xtream), TV rehberi, kayıt, spor merkezi, film ve diziler, indirme, hatırlatıcılar, favoriler, temalar',
+  ]],
+];

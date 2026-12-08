@@ -248,6 +248,95 @@ function live(target, ua, req, res) {
   setTimeout(run, prev ? 400 : 0);
 }
 
+/* ---------- Çevrim içi altyazı (OpenSubtitles.com) ----------
+ * Kullanıcının kendi ücretsiz API anahtarıyla çalışır. Altyazı indirilip tarayıcının
+ * oynatabildiği WebVTT biçimine çevrilir; Türkçe altyazılardaki eski kodlama (Windows-1254) düzeltilir.
+ */
+const OS_API = process.env.OS_API || 'https://api.opensubtitles.com/api/v1';
+const OS_UA = 'IPTVOynatici v' + (() => { try { return require('./package.json').version; } catch { return '2'; } })();
+
+function httpsJson(method, url, key, body) {
+  return new Promise((resolve, reject) => {
+    const data = body ? Buffer.from(JSON.stringify(body)) : null;
+    const r = (url.startsWith('https:') ? https : http).request(url, { method, timeout: 20000, headers: {
+      'Api-Key': key, 'User-Agent': OS_UA, Accept: 'application/json',
+      ...(data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}) } }, (up) => {
+      const chunks = []; up.on('data', (d) => chunks.push(d));
+      up.on('end', () => {
+        let j = null; try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {}
+        resolve({ status: up.statusCode, json: j });
+      });
+    });
+    r.on('timeout', () => r.destroy(new Error('Altyazı sunucusu yanıt vermedi')));
+    r.on('error', reject);
+    if (data) r.write(data);
+    r.end();
+  });
+}
+
+function fetchBuffer(url, hops = 0) {
+  return new Promise((resolve, reject) => {
+    const lib = url.startsWith('https:') ? https : http;
+    lib.get(url, { headers: { 'User-Agent': OS_UA }, timeout: 20000 }, (up) => {
+      if ([301, 302, 303, 307, 308].includes(up.statusCode) && up.headers.location && hops < 5) {
+        up.resume(); return resolve(fetchBuffer(new URL(up.headers.location, url).href, hops + 1));
+      }
+      if (up.statusCode !== 200) { up.resume(); return reject(new Error('HTTP ' + up.statusCode)); }
+      const chunks = []; up.on('data', (d) => chunks.push(d)); up.on('end', () => resolve(Buffer.concat(chunks)));
+    }).on('error', reject).on('timeout', function () { this.destroy(new Error('zaman aşımı')); });
+  });
+}
+
+/** SRT/VTT baytlarını düzgün kodlanmış WebVTT metnine çevirir. */
+function toVtt(buf) {
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { try { text = new TextDecoder('windows-1254').decode(buf); } catch { text = buf.toString('latin1'); } }
+  text = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  if (/^WEBVTT/.test(text)) return text;
+  return 'WEBVTT\n\n' + text.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+}
+
+const osError = (status, j) =>
+  status === 401 || status === 403 ? 'OpenSubtitles API anahtarı geçersiz. Ayarlar → Altyazı bölümünden kontrol edin.'
+  : status === 406 || status === 429 ? 'Günlük altyazı indirme sınırına ulaşıldı. Yarın tekrar deneyin.'
+  : (j && (j.message || (j.errors && j.errors.join(', ')))) || 'Altyazı sunucusu hata verdi (HTTP ' + status + ').';
+
+async function subs(u, req, res) {
+  const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  const key = req.headers['x-os-key'] || '';
+  if (!key) return send(400, { error: 'Altyazı aramak için Ayarlar → Altyazı bölümüne OpenSubtitles API anahtarınızı girin.' });
+  try {
+    if (u.pathname === '/api/subs/search') {
+      const q = new URLSearchParams({ query: u.searchParams.get('q') || '', languages: u.searchParams.get('lang') || 'tr' });
+      if (u.searchParams.get('year')) q.set('year', u.searchParams.get('year'));
+      if (u.searchParams.get('season')) q.set('season_number', u.searchParams.get('season'));
+      if (u.searchParams.get('episode')) q.set('episode_number', u.searchParams.get('episode'));
+      q.set('query', q.get('query').trim().toLocaleLowerCase('tr'));
+      q.sort(); // API, parametrelerin alfabetik sırada olmasını ister (yoksa yönlendirir)
+      const r = await httpsJson('GET', OS_API + '/subtitles?' + q, key);
+      if (r.status !== 200) return send(r.status, { error: osError(r.status, r.json) });
+      const out = [];
+      for (const d of (r.json && r.json.data) || []) {
+        const a = d.attributes || {}, f = (a.files || [])[0];
+        if (!f) continue;
+        out.push({ id: f.file_id, name: a.release || f.file_name || (a.feature_details && a.feature_details.title) || 'Altyazı',
+          lang: a.language, downloads: a.download_count || 0, title: a.feature_details && (a.feature_details.movie_name || a.feature_details.title),
+          year: a.feature_details && a.feature_details.year, hi: !!a.hearing_impaired });
+      }
+      return send(200, { results: out });
+    }
+    if (u.pathname === '/api/subs/get') {
+      const r = await httpsJson('POST', OS_API + '/download', key, { file_id: Number(u.searchParams.get('id')) });
+      if (r.status !== 200 || !r.json || !r.json.link) return send(r.status === 200 ? 502 : r.status, { error: osError(r.status, r.json) });
+      const vtt = toVtt(await fetchBuffer(r.json.link));
+      res.writeHead(200, { 'content-type': 'text/vtt; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(vtt);
+    }
+    send(404, { error: 'Bilinmeyen istek' });
+  } catch (e) { send(502, { error: 'Altyazı sunucusuna ulaşılamadı: ' + e.message }); }
+}
+
 function fail(res, code, msg) {
   if (res.headersSent) return res.destroy();
   res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
@@ -279,6 +368,7 @@ function createServer(root = ROOT) {
     }
     if (u.pathname === '/live') return live(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', req, res);
     if (u.pathname === '/api/livelog') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(liveLog)); }
+    if (u.pathname.startsWith('/api/subs/')) return subs(u, req, res);
     if (u.pathname === '/api/probe') return probe(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', res);
     if (u.pathname === '/proxy') return proxy(u.searchParams.get('url') || '', req, res, u.searchParams.get('ua') || '');
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'İzin verilmiyor');
@@ -286,7 +376,7 @@ function createServer(root = ROOT) {
   });
 }
 
-module.exports = { createServer, ffmpegWorks };
+module.exports = { createServer, ffmpegWorks, toVtt };
 
 if (require.main === module) {
   createServer().listen(PORT, HOST, () => {

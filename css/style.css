@@ -3,6 +3,9 @@
   --muted: #8b93a7; --accent: #3b82f6;
   --active: color-mix(in srgb, var(--accent) 35%, var(--panel));
   --rail: 84px; --side: 340px; --radius: 10px;
+  --cats: 250px; --top: 46vh;
+  --mainW: calc(100vw - var(--rail) - var(--cats));
+  --stageW: min(calc((var(--top) - 56px) * 16 / 9), calc(var(--mainW) * .6));
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -41,7 +44,7 @@ input[type=color] { padding: 2px; width: 48px; height: 34px; }
 body[data-view=live] #view-live, body[data-view=guide] #view-guide, body[data-view=movies] #view-movies,
 body[data-view=series] #view-series, body[data-view=sports] #view-sports,
 body[data-view=downloads] #view-downloads, body[data-view=settings] #view-settings { display: block; }
-body[data-view=live] #view-live { display: grid; grid-template-columns: var(--side) 1fr; overflow: hidden; }
+body[data-view=live] #view-live { display: grid; grid-template-columns: var(--cats) minmax(0, 1fr); overflow: hidden; }
 body[data-view=guide] #view-guide { display: flex; flex-direction: column; overflow: hidden; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px;
   border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 3; }
@@ -65,9 +68,80 @@ body[data-view=guide] #view-guide { display: flex; flex-direction: column; overf
 .progress { height: 3px; background: var(--line); border-radius: 2px; margin-top: 4px; overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: var(--accent); }
 
+/* Canlı TV: kategoriler */
+.cats { display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; min-height: 0;
+  background: var(--panel); border-right: 1px solid var(--line); }
+.cat { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--text); font: 14px/1.3 inherit; text-align: left; cursor: pointer; }
+.cat:hover { background: var(--line); }
+.cat.active { background: var(--active); }
+.cat b { flex: 1; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat i, .cats-head i { font-style: normal; font-size: 12px; color: var(--muted); }
+.cats-quick { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.cats-head { display: flex; justify-content: space-between; padding: 6px 10px 0; font-size: 12px;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cat-list { flex: 1; overflow-y: auto; min-height: 0; }
+
+/* Canlı TV: üst bölüm (oynatıcı + yayın bilgisi) ve alt bölüm (kanallar + rehber) */
+.live-main { display: grid; grid-template-rows: var(--top) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
+.live-top { padding-left: var(--stageW); min-height: 0; border-bottom: 1px solid var(--line); }
+.live-info { height: 100%; overflow-y: auto; padding: 16px 20px; }
+.li-empty { height: 100%; display: grid; place-items: center; color: var(--muted); text-align: center; }
+.li-head { display: flex; align-items: center; gap: 12px; }
+.li-head .logo { width: 52px; height: 52px; }
+.li-head .row-text b { font-size: 18px; font-weight: 600; }
+.li-label { margin: 16px 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; color: var(--accent); }
+.li-title { font-size: 22px; margin: 0 0 6px; }
+.li-time { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.li-time b { color: var(--accent); }
+.li-prog { height: 5px; margin: 6px 0 10px; }
+.li-desc { font-size: 13.5px; color: var(--muted); margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.li-gap { margin-top: 14px; }
+.li-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btn.rec { color: #f87171; border-color: #7f1d1d; background: #2a1215; }
+.btn.rec.on { background: #dc2626; color: #fff; }
+.li-next { display: flex; flex-direction: column; }
+.li-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.li-row b { flex: 1; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon.sm { width: 28px; height: 28px; font-size: 13px; background: none; }
+.icon.sm.on { background: var(--active); }
+.heart { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px; flex: none; }
+.heart.on { color: #f43f5e; }
+.heart.big { font-size: 24px; margin-left: auto; }
+.tag { font-size: 10px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); flex: none; }
+
+.live-bottom { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.live-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.live-bar input { width: 260px; }
+.mobile-only { display: none; }
+.ltable { flex: 1; overflow: auto; position: relative; outline: none; }
+.lt-inner { position: relative; }
+.lt-head { position: sticky; top: 0; z-index: 4; height: 30px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.lt-head .corner { position: sticky; left: 0; width: 360px; height: 30px; padding: 6px 12px; font-size: 12px; color: var(--muted);
+  background: var(--panel); border-right: 1px solid var(--line); z-index: 5; float: left; }
+.no-epg .lt-head .corner { width: 100%; border-right: 0; }
+.lt-tick { position: absolute; top: 0; height: 30px; border-left: 1px solid var(--line); padding: 6px 6px; font-size: 12px; color: var(--muted); }
+.lt-tick.half { border-left-style: dashed; color: transparent; }
+.lt-row { position: absolute; left: 0; right: 0; height: 54px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.lt-ch { position: sticky; left: 0; z-index: 2; width: 360px; height: 53px; display: flex; align-items: center; gap: 8px;
+  padding: 0 8px; background: var(--bg); border-right: 1px solid var(--line); }
+.no-epg .lt-ch { width: 100%; border-right: 0; }
+.lt-row:hover .lt-ch { background: var(--line); }
+.lt-row.active .lt-ch { background: var(--active); }
+.lt-ch .logo { width: 38px; height: 38px; }
+.lt-prog { position: absolute; top: 3px; height: 47px; padding: 5px 8px; border-radius: 6px; background: var(--panel);
+  overflow: hidden; font-size: 12.5px; border: 1px solid var(--line); }
+.lt-prog:hover { filter: brightness(1.3); }
+.lt-prog.live { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.lt-prog.past { opacity: .5; }
+.lt-prog b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.lt-prog small { color: var(--muted); }
+.lt-prog .bell { float: right; }
+.lt-now { position: absolute; top: 30px; width: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
+
 /* Oynatıcı */
 .stage { position: fixed; z-index: 20; display: none; flex-direction: column; background: #000; }
-body[data-view=live] .stage { display: flex; left: calc(var(--rail) + var(--side)); top: 0; right: 0; bottom: 0; }
+body[data-view=live] .stage { display: flex; left: calc(var(--rail) + var(--cats)); top: 0; width: var(--stageW); height: var(--top); }
 body:not([data-view=live]) .stage.playing { display: flex; right: 16px; bottom: 16px; width: 420px;
   border-radius: var(--radius); overflow: hidden; box-shadow: 0 10px 40px #000a; border: 1px solid var(--line); }
 /* Sinema modu: küçük oynatıcı kuralının önüne geçmesi için daha belirgin seçici */
@@ -88,6 +162,10 @@ body:not([data-view=live]) .stage.playing:not(.theater) video { aspect-ratio: 16
 .np-text strong, .np-text div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-btns { display: flex; gap: 6px; flex: none; }
 body[data-view=live] .stage:not(.theater) #btnClose { display: none; }
+body[data-view=live] .stage:not(.theater) #npLogo, body[data-view=live] .stage:not(.theater) #npName,
+body[data-view=live] .stage:not(.theater) .np .progress { display: none; }
+body[data-view=live] .stage:not(.theater) .np { padding: 6px 10px; }
+body[data-view=live] .stage:not(.theater) .np-btns .icon { width: 32px; height: 32px; font-size: 14px; }
 
 /* Rehber */
 .guide-scroll { flex: 1; overflow: auto; position: relative; }
@@ -195,8 +273,14 @@ label.chk { display: flex; align-items: center; gap: 8px; }
   .brand { display: none; }
   .rail button { flex: 1; min-width: 64px; font-size: 10.5px; }
   .views { height: calc(100vh - 62px); }
-  body[data-view=live] #view-live { grid-template-columns: 1fr; padding-top: calc(56.25vw + 64px); }
-  body[data-view=live] .stage { left: 0; height: calc(56.25vw + 64px); bottom: auto; }
+  body[data-view=live] #view-live { grid-template-columns: 1fr; padding-top: calc(56.25vw + 48px); }
+  body[data-view=live] .stage { left: 0; width: 100vw; height: calc(56.25vw + 48px); bottom: auto; }
+  .cats, .live-top { display: none; }
+  .live-main { grid-template-rows: 1fr; }
+  .mobile-only { display: block; }
+  .live-bar input { width: auto; flex: 1; }
+  .lt-ch, .lt-head .corner { width: 100vw; }
+  .lt-prog, .lt-tick, .lt-now, #liveNow, #liveCount { display: none; }
   body:not([data-view=live]) .stage.playing { right: 8px; bottom: 70px; width: 70vw; }
   .sidebar { border-right: 0; }
   .sports-layout { grid-template-columns: 1fr; }
@@ -205,3 +289,15 @@ label.chk { display: flex; align-items: center; gap: 8px; }
   .toasts { bottom: 72px; left: 8px; right: 8px; max-width: none; }
   .m-head img { width: 90px; }
 }
+
+/* Uzun kanal adları: küçük yazı, iki satıra kadar kaydırma */
+.lt-ch .row-text b { font-size: 13px; line-height: 1.25; white-space: normal; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.lt-ch .num { width: 26px; font-size: 11px; }
+.lt-ch .logo { width: 34px; height: 34px; }
+.vlist .row-text b { font-size: 13px; line-height: 1.25; white-space: normal; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cl { margin-bottom: 10px; } .cl ul { margin: 4px 0 0; padding-left: 20px; } .cl li { margin: 2px 0; }
+.sub-results { max-height: 50vh; overflow-y: auto; }
+#btnSubs { font-size: 12px; font-weight: 700; }
+video::cue { font-size: 1.15em; background: #000b; }
