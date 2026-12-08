@@ -31,8 +31,14 @@ jobs:
           VER="v$(node -p "require('./package.json').version")"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           if gh release view "$VER" >/dev/null 2>&1; then
-            echo "$VER zaten yayınlanmış, derleme atlanıyor."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+            ASSETS="$(gh release view "$VER" --json assets --jq '.assets[].name')"
+            if echo "$ASSETS" | grep -q '^latest.yml$' && echo "$ASSETS" | grep -q '\.exe$'; then
+              echo "$VER zaten yayınlanmış, derleme atlanıyor."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$VER yarım kalmış (dosyalar eksik); silinip yeniden derlenecek."
+              gh release delete "$VER" --yes --cleanup-tag
+            fi
           fi
 
       - uses: actions/setup-node@v5
