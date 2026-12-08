@@ -51,6 +51,23 @@ Program açılışta ve birkaç saatte bir yeni sürüm olup olmadığını dene
 indirir ve **"Yeniden başlat"** ile uygular. Elle denetlemek için: **Ayarlar → Hakkında → Güncellemeleri denetle**.
 Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
 
+## Android TV'ye kurulum
+
+1. [Sürümler](https://github.com/serkandemir-sketch/iptv-oynatici/releases/latest) sayfasındaki
+   **IPTV-Oynatici-TV-x.y.z.apk** dosyasını TV'ye kurun. En kolayı TV'deki **Downloader** uygulamasıdır:
+   adres olarak sürüm sayfasındaki APK bağlantısını yazın. USB bellekle de kurabilirsiniz.
+   (TV "bilinmeyen kaynaklardan yükleme" izni ister; bir kez açmanız yeterli.)
+2. Uygulamayı ilk açtığınızda ekranda bir **TV adresi** ve **PIN** görünür. Bilgisayardaki programda
+   **Ayarlar → Yedekleme → 📺 TV'ye gönder** ile bunları yazın: listeleriniz, favorileriniz ve
+   ayarlarınız TV'ye geçer. Bilgisayar ve TV aynı ev ağında olmalıdır.
+3. Kumanda: ok tuşlarıyla gezinin, OK ile seçin; OK'a **basılı tutunca** kanal menüsü açılır.
+   Yayında yukarı/aşağı veya CH+/CH− kanal değiştirir, rakamlarla kanal numarası girilir,
+   OK ile ses ve altyazı seçilir, Geri ile listeye dönülür.
+
+Yayınlar Android'in kendi oynatıcısıyla (donanım çözücüsü) oynatılır. Uygulama yeni sürümleri
+kendiliğinden bulur ve "Şimdi yükle" ile günceller. Ekran boş kalırsa Play Store'dan
+"Android System WebView" uygulamasını güncelleyin. Android 5.0 ve üzeri gerekir.
+
 ## Node.js ile çalıştırma (Windows dışı sistemler veya geliştirme için)
 
 1. [Node.js](https://nodejs.org) kurun (sürüm 18 veya üzeri). Başka bir paket gerekmez.

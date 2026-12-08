@@ -7,7 +7,7 @@
   const key = (c) => App.favs.key(c);
 
   /* ---------- Basit sağ tık menüsü ---------- */
-  const menuEl = el('div', { class: 'ctx', hidden: '' });
+  const menuEl = el('div', { class: 'ctx', hidden: true });
   document.body.append(menuEl);
   const hide = () => { menuEl.hidden = true; };
   document.addEventListener('click', hide);

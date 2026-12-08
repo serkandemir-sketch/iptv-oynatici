@@ -157,8 +157,8 @@
     },
 
     /* ---------- Oynatıcının yanındaki yayın bilgisi ---------- */
-    drawInfo() {
-      const it = App.player.item, c = it && it.arc ? it.arc.ch : it;
+    drawInfo(preview) {
+      const it = preview || App.player.item, c = it && it.arc ? it.arc.ch : it;
       if (!c || c.kind !== 'live') {
         info.replaceChildren(el('div', { class: 'li-empty' }, App.sources.data.live.length
           ? 'İzlemek için aşağıdan bir kanal seçin.' : 'Başlamak için Ayarlar → Çalma listeleri bölümünden listenizi ekleyin.'));
@@ -188,8 +188,8 @@
         parts.push(el('p', { class: 'muted small li-gap' }, App.epg.loading ? 'Rehber yükleniyor…' : 'Bu kanal için rehber bilgisi yok.'));
       }
       parts.push(el('div', { class: 'li-actions' },
-        el('button', { class: 'btn rec' + (rec ? ' on' : ''), onclick: () => $('#btnRec').click() }, rec ? '■ Kaydı durdur' : '● Kaydet'),
-        p && el('button', { class: 'btn', onclick: () => App.reminders.add(c, p, 'record') }, '⏺ Program bitene kadar kaydet'),
+        !App.tv.on && el('button', { class: 'btn rec' + (rec ? ' on' : ''), onclick: () => $('#btnRec').click() }, rec ? '■ Kaydı durdur' : '● Kaydet'),
+        p && !App.tv.on && el('button', { class: 'btn', onclick: () => App.reminders.add(c, p, 'record') }, '⏺ Program bitene kadar kaydet'),
         p && App.catchup.can(c, p) && el('button', { class: 'btn', title: 'Yayındaki programı arşivden baştan izle', onclick: () => App.catchup.play(c, p) }, '⏮ Baştan izle')));
       if (upcoming.length) {
         parts.push(el('div', { class: 'li-label' }, 'SIRADAKİ PROGRAMLAR'),

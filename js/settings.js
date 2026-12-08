@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.1.1';
+  const VERSION = '2.2.0';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -126,6 +126,44 @@
         el('button', { class: 'btn', onclick: () => App.reminders.showList() }, `Hatırlatıcıları göster (${App.reminders.list.length})`)));
   }
 
+  const makeBackup = () => {
+    const prefs = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('iptv.')) prefs[k] = localStorage.getItem(k); }
+    return { app: 'iptv-player', version: VERSION, date: new Date().toISOString(), prefs, lists: App.sources.lists };
+  };
+
+  /** Listeleri ve ayarları aynı ağdaki Android TV uygulamasına gönderir (TV ekranındaki adres ve PIN ile). */
+  function sendToTv() {
+    const addr = el('input', { placeholder: 'TV adresi (ör. 192.168.1.23)', value: App.prefs.get('tvAddr', ''), style: 'flex:1;min-width:200px' });
+    const pin = el('input', { placeholder: 'PIN', inputmode: 'numeric', maxlength: '4', style: 'width:90px' });
+    const msg = el('p', { class: 'small' });
+    const go = async () => {
+      let a = addr.value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!a) return (msg.textContent = 'TV adresini yazın.');
+      if (!/:\d+$/.test(a)) a += ':38517';
+      App.prefs.set('tvAddr', addr.value.trim());
+      msg.textContent = 'Gönderiliyor…';
+      try {
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+        const r = await fetch(`http://${a}/api/import?pin=${encodeURIComponent(pin.value.trim())}`, { method: 'POST', body: JSON.stringify(makeBackup()), headers: { 'content-type': 'text/plain' }, signal: ctl.signal });
+        clearTimeout(t);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'TV yanıtı: HTTP ' + r.status);
+        msg.textContent = '';
+        App.modal.close(); App.toast('Listeler TV\'ye gönderildi. TV\'de program kendiliğinden yenilenecek.');
+      } catch (e) {
+        msg.textContent = e.name === 'AbortError' || e instanceof TypeError
+          ? 'TV\'ye ulaşılamadı. TV uygulaması açık mı, adres doğru mu ve bilgisayarla TV aynı ağda mı?' : e.message;
+      }
+    };
+    pin.onkeydown = (e) => e.key === 'Enter' && go();
+    App.modal.open(el('h2', {}, '📺 Listeleri TV\'ye gönder'),
+      el('p', { class: 'small' }, 'TV\'de IPTV Oynatıcı uygulamasını açın: ilk açılışta (veya Ayarlar → TV uygulaması → "Bilgisayardan liste aktar") ekranda bir adres ve PIN görünür. Onları buraya yazın.'),
+      el('div', { class: 'm-actions' }, addr, pin, el('button', { class: 'btn primary', onclick: go }, 'Gönder')), msg,
+      el('p', { class: 'muted small' }, 'Listeleriniz, favorileriniz ve ayarlarınız yalnızca ev ağınızın içinden, doğrudan TV\'ye gider.'));
+    setTimeout(() => (addr.value ? pin : addr).focus(), 50);
+  }
+
   function backupPanel() {
     const file = el('input', { type: 'file', accept: '.json', hidden: true });
     file.onchange = async () => {
@@ -141,14 +179,13 @@
       el('p', { class: 'muted small' }, 'Listeleriniz, favorileriniz, temalarınız ve ayarlarınız tek bir dosyaya kaydedilir. İndirilen videolar yedeğe dahil değildir. Yedek dosyası şifrelerinizi içerir; güvenli bir yerde saklayın.'),
       el('div', { class: 'm-actions' },
         el('button', { class: 'btn', onclick: () => {
-          const prefs = {};
-          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('iptv.')) prefs[k] = localStorage.getItem(k); }
-          const blob = new Blob([JSON.stringify({ app: 'iptv-player', version: VERSION, date: new Date().toISOString(), prefs, lists: App.sources.lists }, null, 1)], { type: 'application/json' });
+          const blob = new Blob([JSON.stringify(makeBackup(), null, 1)], { type: 'application/json' });
           const u = URL.createObjectURL(blob);
           el('a', { href: u, download: `iptv-yedek-${new Date().toISOString().slice(0, 10)}.json` }).click();
           setTimeout(() => URL.revokeObjectURL(u), 5000);
         } }, '⬇ Yedeği indir'),
-        el('button', { class: 'btn', onclick: () => file.click() }, '⬆ Yedekten geri yükle'), file));
+        el('button', { class: 'btn', onclick: () => file.click() }, '⬆ Yedekten geri yükle'),
+        !(App.tv && App.tv.on) && el('button', { class: 'btn primary', onclick: sendToTv }, '📺 TV\'ye gönder'), file));
   }
 
   function aboutPanel() {
@@ -166,7 +203,7 @@
   function changelogPanel() {
     const [first, ...rest] = App.changelog;
     const block = ([v, notes]) => el('div', { class: 'cl' }, el('b', {}, 'Sürüm ' + v), el('ul', { class: 'small' }, ...notes.map((n) => el('li', {}, n))));
-    const more = el('div', { hidden: '' }, ...rest.map(block));
+    const more = el('div', { hidden: true }, ...rest.map(block));
     return panel('Sürüm notları', block(first), more,
       rest.length && el('button', { class: 'btn', onclick: (e) => { more.hidden = !more.hidden; e.target.textContent = more.hidden ? 'Önceki sürümler' : 'Gizle'; } }, 'Önceki sürümler'));
   }
@@ -175,7 +212,7 @@
     if (App.view.current !== 'settings') return;
     const y = $('#view-settings').scrollTop;
     $('#settings').replaceChildren(listsPanel(), epgPanel(), panel('Görünüm ve temalar', App.themes.panel()),
-      playbackPanel(), App.subs.panel(), App.lock.panel(), notifPanel(), sportsPanel(), backupPanel(), changelogPanel(), aboutPanel());
+      playbackPanel(), App.subs.panel(), App.lock.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), changelogPanel(), aboutPanel());
     $('#view-settings').scrollTop = y;
   }
   function updateText(u) {

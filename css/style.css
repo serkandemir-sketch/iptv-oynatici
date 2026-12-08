@@ -368,3 +368,15 @@ body[data-view=live] .stage:not(.theater) .cu-bar input[type=range] { min-width:
 .cu-pos { white-space: nowrap; }
 .rail button.dot { position: relative; }
 .rail button.dot::after { content: ''; position: absolute; top: 6px; right: 16px; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--panel); }
+
+/* ---------- Android TV ---------- */
+.tv #stage, .tv .rail [data-view=downloads], .tv #btnRec { display: none !important; }
+.tv .live-top { padding-left: 0; }
+.tv :focus { outline: 3px solid #60a5fa !important; outline-offset: -3px; }
+.tv .lt-ch:focus, .tv .lt-prog:focus, .tv .card:focus, .tv .f-row:focus { background: #1e3a8a !important; }
+.tv .rail button:focus { background: #1e3a8a; color: #fff; }
+.tv-pair ol { margin: 8px 0 14px 20px; line-height: 1.8; }
+.tv-code { display: flex; gap: 16px; margin: 10px 0 14px; }
+.tv-code > div { flex: 1; padding: 14px 18px; border-radius: 12px; background: var(--panel2, #1f2937); text-align: center; }
+.tv-code small { display: block; color: var(--muted); }
+.tv-code b { font-size: 34px; letter-spacing: 2px; }

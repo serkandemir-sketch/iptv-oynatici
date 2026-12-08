@@ -51,6 +51,7 @@
 
     async play(item, { theater } = {}) {
       if (!item || !item.url) return;
+      if (App.tv && App.tv.native && !item.local) return App.tv.play(item); // Android TV: Android'in kendi oynatıcısı
       if (App.recorder.active) App.recorder.stop('Yayın değiştiği için kayıt durduruldu ve kaydedildi.');
       this.destroy();
       const gen = ++this.gen;

@@ -1,6 +1,12 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.2.0', [
+    'Android TV uygulaması: kumandayla kullanım, Android\'in kendi oynatıcısıyla akıcı görüntü, CH+/CH− ve rakamlarla kanal değiştirme',
+    'Bilgisayardan TV\'ye tek seferde liste aktarma: Ayarlar → Yedekleme → "📺 TV\'ye gönder"',
+    'TV uygulaması da kendiliğinden güncelleniyor',
+    'Ekranın sol üstünde görünen boş kutu giderildi',
+  ]],
   ['2.1.1', [
     'Güncelleme bildirimi: yeni sürüm bulununca ve yüklenmeye hazır olunca Windows bildirimi ve program içi uyarı',
     'Bildirime tıklayınca güncelleme hemen yüklenir; Ayarlar simgesinde kırmızı nokta görünür',

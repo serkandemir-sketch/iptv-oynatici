@@ -59,7 +59,7 @@
       lang.value = App.prefs.get('subLang', 'tr');
       const out = el('div', { class: 'sub-results' });
       const msg = el('p', { class: 'muted small' });
-      const file = el('input', { type: 'file', accept: '.srt,.vtt,.sub,.txt', hidden: '' });
+      const file = el('input', { type: 'file', accept: '.srt,.vtt,.sub,.txt', hidden: true });
       file.onchange = async () => {
         const f = file.files[0]; if (!f) return;
         S.attach(toVtt(new Uint8Array(await f.arrayBuffer())), f.name); App.modal.close();

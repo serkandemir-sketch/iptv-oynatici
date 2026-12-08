@@ -1,0 +1,137 @@
+package com.marcopasa.iptv
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import org.json.JSONObject
+
+/** Ana ekran: masaüstündeki arayüzün aynısı (WebView), TV kumandasıyla kullanılacak şekilde. */
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private lateinit var server: LocalServer
+    private lateinit var updater: Updater
+    private val h = Handler(Looper.getMainLooper())
+    private var lastBack = 0L
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        server = LocalServer(assets, BuildConfig.VERSION_NAME) { json -> importBackup(json) }
+        val port = server.start(38517)
+        updater = Updater(this) { js -> runOnUiThread { web.evaluateJavascript(js, null) } }
+
+        WebView.setWebContentsDebuggingEnabled(true)
+        web = WebView(this)
+        web.setBackgroundColor(0xFF0B0F17.toInt())
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            @Suppress("DEPRECATION") databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            cacheMode = WebSettings.LOAD_NO_CACHE
+            userAgentString = "$userAgentString IPTVOynaticiTV/${BuildConfig.VERSION_NAME}"
+        }
+        web.webViewClient = object : WebViewClient() {
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                if (url.startsWith("http://127.0.0.1")) return false
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
+                return true
+            }
+        }
+        web.webChromeClient = WebChromeClient()
+        web.addJavascriptInterface(Bridge(), "AndroidTV")
+        web.isFocusable = true; web.isFocusableInTouchMode = true
+        setContentView(web)
+        web.requestFocus(View.FOCUS_DOWN)
+        web.loadUrl("http://127.0.0.1:$port/index.html")
+
+        checkWebView()
+        h.postDelayed({ updater.check(false) }, 10000)
+        h.postDelayed(object : Runnable { override fun run() { updater.check(false); h.postDelayed(this, 6 * 3600_000L) } }, 6 * 3600_000L)
+    }
+
+    /** Çok eski "Android System WebView" sürümünde arayüz açılmaz: güncellemeyi öner. */
+    private fun checkWebView() {
+        if (Build.VERSION.SDK_INT < 26) return
+        val pkg = WebView.getCurrentWebViewPackage() ?: return
+        val major = pkg.versionName?.substringBefore('.')?.toIntOrNull() ?: return
+        if (major >= 85) return
+        AlertDialog.Builder(this)
+            .setTitle("Android System WebView güncel değil")
+            .setMessage("Programın düzgün çalışması için Play Store'dan \"Android System WebView\" uygulamasını güncelleyin (yüklü sürüm: ${pkg.versionName}).")
+            .setPositiveButton("Play Store'u aç") { _, _ ->
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${pkg.packageName}"))) } catch (_: Exception) {}
+            }
+            .setNegativeButton("Kapat", null).show()
+    }
+
+    private fun importBackup(json: String): Boolean {
+        try { JSONObject(json).takeIf { it.optString("app") == "iptv-player" } ?: return false } catch (_: Exception) { return false }
+        runOnUiThread { web.evaluateJavascript("App.tv && App.tv.importBackup(${JSONObject.quote(json)})", null) }
+        return true
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun pairInfo(): String = JSONObject().put("ip", server.lanAddress()).put("port", server.port).put("pin", server.pin).toString()
+        @JavascriptInterface fun play(json: String) = runOnUiThread {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(this@MainActivity, PlayerActivity::class.java).putExtra("data", json), 1)
+        }
+        @JavascriptInterface fun checkUpdate() = updater.check(true)
+        @JavascriptInterface fun installUpdate() = updater.install()
+        @JavascriptInterface fun exitApp() = runOnUiThread { finish() }
+        @JavascriptInterface fun toast(msg: String) = runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        val r = data?.getStringExtra("result") ?: return
+        web.evaluateJavascript("App.tv && App.tv.nativeDone(${JSONObject.quote(r)})", null)
+        web.requestFocus()
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.keyCode == KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_UP) {
+            web.evaluateJavascript("(window.App && App.tv && App.tv.back()) ? 1 : 0") { res ->
+                if (res == "1") return@evaluateJavascript
+                val now = System.currentTimeMillis()
+                if (now - lastBack < 2500) finish()
+                else { lastBack = now; Toast.makeText(this, "Çıkmak için tekrar Geri'ye basın", Toast.LENGTH_SHORT).show() }
+            }
+            return true
+        }
+        if (e.keyCode == KeyEvent.KEYCODE_BACK) return true
+        return super.dispatchKeyEvent(e)
+    }
+
+    override fun onResume() { super.onResume(); updater.onResume() }
+
+    override fun onDestroy() {
+        h.removeCallbacksAndMessages(null)
+        server.stop()
+        web.destroy()
+        super.onDestroy()
+    }
+}
