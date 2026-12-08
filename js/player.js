@@ -5,20 +5,56 @@
   const video = $('#video'), stage = $('#stage');
   const VOD_EXT = /^(mp4|mkv|avi|mov|wmv|m4v|webm|mpg|mpeg|mp3|aac|ogg)$/;
 
+  const ENGINE_NAME = { hls: 'HLS (hls.js)', mpegts: 'MPEG-TS (mpegts.js)', native: 'Yerel oynatıcı' };
+
+  /** Arabellek modları: akıcı = daha fazla arabellek, daha az takılma; düşük = daha az gecikme. */
+  const bufferMode = () => App.prefs.get('bufferMode', 'smooth');
+  function hlsConfig() {
+    const m = bufferMode();
+    const policy = (ttfb, load, retries) => ({ default: {
+      maxTimeToFirstByteMs: ttfb, maxLoadTimeMs: load,
+      timeoutRetry: { maxNumRetry: 3, retryDelayMs: 0, maxRetryDelayMs: 0 },
+      errorRetry: { maxNumRetry: retries, retryDelayMs: 1000, maxRetryDelayMs: 8000 } } });
+    return {
+      enableWorker: true,
+      lowLatencyMode: m === 'low',
+      liveSyncDurationCount: m === 'smooth' ? 4 : m === 'balanced' ? 3 : 2,
+      maxBufferLength: m === 'smooth' ? 60 : m === 'balanced' ? 30 : 12,
+      maxMaxBufferLength: m === 'smooth' ? 120 : 60,
+      backBufferLength: 30,
+      nudgeMaxRetry: 10,
+      manifestLoadPolicy: policy(15000, 20000, 3),
+      playlistLoadPolicy: policy(15000, 20000, 6),
+      fragLoadPolicy: policy(20000, 60000, 6),
+    };
+  }
+  function mpegtsConfig(isLive) {
+    const m = bufferMode();
+    const cfg = { enableWorker: true, lazyLoad: false, autoCleanupSourceBuffer: true,
+      autoCleanupMaxBackwardDuration: 60, autoCleanupMinBackwardDuration: 30, fixAudioTimestampGap: true };
+    if (!isLive) return { ...cfg, enableStashBuffer: true };
+    if (m === 'low') return { ...cfg, enableStashBuffer: false, liveBufferLatencyChasing: true };
+    if (m === 'balanced') return { ...cfg, enableStashBuffer: true, stashInitialSize: 384 * 1024,
+      liveSync: true, liveSyncMaxLatency: 10, liveSyncTargetLatency: 5, liveSyncPlaybackRate: 1.05 };
+    return { ...cfg, enableStashBuffer: true, stashInitialSize: 1024 * 1024 }; // akıcı: gecikme kovalama yok
+  }
+
   const P = (App.player = {
     video, item: null, attempts: [], idx: 0, started: false,
-    hls: null, mts: null, stallTimer: null, retries: 0,
+    hls: null, mts: null, stallTimer: null, retries: 0, gen: 0, reconnectTimer: null,
+    log: [], probeType: '',
 
-    play(item, { theater } = {}) {
+    note(msg) {
+      this.log.unshift(`${new Date().toLocaleTimeString('tr-TR')}  ${msg}`);
+      this.log.length = Math.min(this.log.length, 15);
+    },
+
+    async play(item, { theater } = {}) {
       if (!item || !item.url) return;
       if (App.recorder.active) App.recorder.stop('Yayın değiştiği için kayıt durduruldu ve kaydedildi.');
       this.destroy();
-      this.item = item; this.started = false; this.retries = 0;
-      this.attempts = [];
-      for (const url of [item.url, ...(item.alts || [])]) {
-        for (const engine of this.enginesFor(url, item)) this.attempts.push({ url, engine });
-      }
-      this.idx = 0;
+      const gen = ++this.gen;
+      this.item = item; this.started = false; this.retries = 0; this.probeType = ''; this.log = [];
       stage.classList.add('playing');
       const isLive = item.kind === 'live';
       stage.classList.toggle('theater', theater ?? (!isLive && App.view.current !== 'live'));
@@ -28,35 +64,73 @@
         App.prefs.set('history', [item.url, ...h].slice(0, 40));
       }
       this.updateInfo();
-      this.start();
       App.emit('play', item);
+
+      // Uzantısız canlı yayın adreslerinde türü önceden öğren: yanlış motorla 10 sn beklemeyi ve fazladan bağlantıyı önler.
+      const urls = [item.url, ...(item.alts || [])];
+      const types = {};
+      for (const url of urls) {
+        if (gen !== this.gen) return;
+        if (!item.local && !this.extOf(url) && App.net.useProxy && App.prefs.get('liveEngine', 'auto') === 'auto') {
+          this.status('Yayın türü belirleniyor…');
+          types[url] = await this.probe(url);
+          if (gen !== this.gen) return;
+          if (types[url]) { this.probeType = types[url]; this.note(`Yayın türü: ${types[url].toUpperCase()}`); break; }
+        }
+      }
+      this.attempts = [];
+      for (const url of urls) for (const engine of this.enginesFor(url, item, types[url])) this.attempts.push({ url, engine });
+      this.idx = 0;
+      this.start();
     },
 
-    enginesFor(url, item) {
+    extOf(url) { return ((url.split(/[?#]/)[0].match(/\.(\w{2,5})$/) || [])[1] || '').toLowerCase(); },
+
+    async probe(url) {
+      try {
+        const ua = App.prefs.get('userAgent', '');
+        const r = await fetch('api/probe?url=' + encodeURIComponent(url) + (ua ? '&ua=' + encodeURIComponent(ua) : ''), { cache: 'no-store' });
+        const j = await r.json();
+        if (!j.ok) this.note(`Ön kontrol: ${j.status ? 'HTTP ' + j.status : j.error || 'yanıt yok'}`);
+        return j.ok ? j.type : '';
+      } catch { return ''; }
+    },
+
+    enginesFor(url, item, sniffed = '') {
       if (item.local || url.startsWith('blob:')) return ['native'];
-      const ext = ((url.split(/[?#]/)[0].match(/\.(\w{2,5})$/) || [])[1] || '').toLowerCase();
+      const ext = this.extOf(url);
       const hls = window.Hls && Hls.isSupported() ? 'hls' : null;
       const nhls = video.canPlayType('application/vnd.apple.mpegurl') ? 'native' : null;
       const mts = window.mpegts && mpegts.getFeatureList().mseLivePlayback ? 'mpegts' : null;
+      const forced = item.kind === 'live' ? App.prefs.get('liveEngine', 'auto') : 'auto';
       let list;
-      if (ext === 'm3u8') list = [hls, nhls];
-      else if (ext === 'ts' || ext === 'flv') list = [mts, 'native'];
-      else if (VOD_EXT.test(ext)) list = ['native'];
-      else list = item.kind === 'live' ? [hls, mts, 'native'] : ['native', hls];
-      return list.filter(Boolean);
+      if (forced === 'hls') list = [hls, nhls];
+      else if (forced === 'mpegts') list = [mts];
+      else if (sniffed === 'hls' || ext === 'm3u8') list = [hls, nhls];
+      else if (sniffed === 'ts' || sniffed === 'flv' || ext === 'ts' || ext === 'flv') list = [mts, 'native'];
+      else if (sniffed === 'mp4' || VOD_EXT.test(ext)) list = ['native'];
+      else list = item.kind === 'live' ? [mts, hls, 'native'] : ['native', hls];
+      return [...new Set(list.filter(Boolean))];
     },
 
     start() {
       const a = this.attempts[this.idx];
       if (!a) return this.status('Bu yayın açılamadı.');
       this.destroyEngine();
+      const gen = this.gen;
+      const mine = () => gen === this.gen && this.attempts[this.idx] === a;
       const src = new URL(App.net.wrap(a.url), location.href).href;
+      this.engine = a.engine;
+      this.note(`Başlatılıyor: ${ENGINE_NAME[a.engine]}`);
       this.status(this.idx ? 'Başka bir yöntemle deneniyor…' : 'Yükleniyor…');
       if (a.engine === 'hls') {
-        const h = (this.hls = new Hls({ enableWorker: true, backBufferLength: 60, maxBufferLength: 30 }));
-        h.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+        const h = (this.hls = new Hls(hlsConfig()));
+        h.on(Hls.Events.MANIFEST_PARSED, () => mine() && video.play().catch(() => {}));
         h.on(Hls.Events.ERROR, (_, d) => {
-          if (!d.fatal) return;
+          if (!mine()) return;
+          if (!d.fatal) { if (d.details !== 'bufferStalledError') this.note(`Uyarı: ${d.details}`); return; }
+          this.note(`Hata: ${d.details}`);
+          if (/IncompatibleCodecs|addCodec|bufferAddCodecError/i.test(d.details)) return this.codecError();
           if (!this.started) return this.fail();
           if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { this.status('Görüntü hatası, düzeltiliyor…'); h.recoverMediaError(); }
           else this.reconnect();
@@ -64,10 +138,14 @@
         h.loadSource(src); h.attachMedia(video);
       } else if (a.engine === 'mpegts') {
         const isLive = this.item.kind === 'live';
-        const type = /\.flv(\?|$)/i.test(a.url) ? 'flv' : 'mpegts';
-        const m = (this.mts = mpegts.createPlayer({ type, isLive, url: src },
-          { enableStashBuffer: !isLive, liveBufferLatencyChasing: isLive, lazyLoad: false, autoCleanupSourceBuffer: true }));
-        m.on(mpegts.Events.ERROR, () => (this.started ? this.reconnect() : this.fail()));
+        const type = this.probeType === 'flv' || /\.flv(\?|$)/i.test(a.url) ? 'flv' : 'mpegts';
+        const m = (this.mts = mpegts.createPlayer({ type, isLive, url: src }, mpegtsConfig(isLive)));
+        m.on(mpegts.Events.ERROR, (type, detail, info) => {
+          if (!mine()) return;
+          this.note(`Hata: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`);
+          if (/codec|unsupported/i.test(String(detail) + (info && info.msg))) return this.codecError();
+          this.started ? this.reconnect() : this.fail();
+        });
         m.attachMediaElement(video); m.load();
         Promise.resolve(m.play()).catch(() => {});
       } else {
@@ -76,18 +154,28 @@
       }
     },
 
+    codecError() {
+      this.destroyEngine();
+      this.status('Bu kanalın ses veya görüntü biçimi bu oynatıcıda desteklenmiyor (ör. AC-3 ses).');
+    },
     fail() {
       if (this.idx < this.attempts.length - 1) { this.idx++; this.start(); }
       else { this.destroyEngine(); this.status('Bu yayın açılamadı. Bağlantıyı veya yayın adresini kontrol edin.'); }
     },
     reconnect() {
+      if (this.reconnectTimer) return; // aynı anda gelen birden fazla hata tek yeniden bağlanma yapsın
       if (this.retries++ > 5) return this.status('Bağlantı koptu. Tekrar denemek için kanala tıklayın.');
       this.status('Bağlantı koptu, yeniden bağlanılıyor…');
-      setTimeout(() => this.item && this.start(), 1500 * this.retries);
+      this.note('Yeniden bağlanılıyor');
+      const gen = this.gen;
+      this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null;
+        if (gen === this.gen && this.item) this.start();
+      }, 1000 * this.retries);
     },
 
     destroyEngine() {
-      clearTimeout(this.stallTimer);
+      clearTimeout(this.stallTimer); clearTimeout(this.reconnectTimer); this.reconnectTimer = null;
       if (this.hls) { this.hls.destroy(); this.hls = null; }
       if (this.mts) { try { this.mts.pause(); this.mts.unload(); this.mts.detachMediaElement(); this.mts.destroy(); } catch {} this.mts = null; }
       video.removeAttribute('src'); video.load();
@@ -163,10 +251,24 @@
     if (!P.item) return;
     P.status('Arabelleğe alınıyor…');
     clearTimeout(P.stallTimer);
-    if (P.item.kind === 'live' && P.started) P.stallTimer = setTimeout(() => P.reconnect(), 15000);
+    if (P.item.kind !== 'live' || !P.started) return;
+    const gen = P.gen;
+    // 3 sn sonra hâlâ bekliyorsa ve önde arabellek varsa boşluğun ötesine atla
+    P.stallTimer = setTimeout(() => {
+      if (gen !== P.gen || !video.paused && video.readyState >= 3) return;
+      const b = video.buffered;
+      for (let i = 0; i < b.length; i++) {
+        if (b.end(i) > video.currentTime + 1 && b.start(i) > video.currentTime - 0.1) {
+          P.note('Arabellek boşluğu atlandı'); video.currentTime = b.start(i) + 0.1; video.play().catch(() => {});
+          break;
+        }
+      }
+      P.stallTimer = setTimeout(() => gen === P.gen && P.reconnect(), 12000);
+    }, 3000);
   });
   video.addEventListener('error', () => {
-    if (!P.item || P.hls || P.mts) return;
+    if (!P.item || P.hls || P.mts || !video.getAttribute('src')) return;
+    P.note('Hata: ' + (video.error ? 'MediaError ' + video.error.code + ' ' + (video.error.message || '') : 'bilinmiyor'));
     P.started ? P.reconnect() : P.fail();
   });
   video.addEventListener('timeupdate', () => P.saveProgress());
@@ -191,6 +293,47 @@
       else await video.requestPictureInPicture();
     } catch { App.toast('Resim içinde resim bu tarayıcıda desteklenmiyor.'); }
   };
+  /* ---------- Yayın bilgisi (tanılama) ---------- */
+  let diagTimer = 0;
+  function diagText() {
+    const it = P.item;
+    if (!it) return 'Oynatılan yayın yok.';
+    const L = [];
+    const buf = (() => { const b = video.buffered; for (let i = 0; i < b.length; i++) if (b.start(i) <= video.currentTime + 0.5 && b.end(i) >= video.currentTime) return (b.end(i) - video.currentTime).toFixed(1) + ' sn'; return '0 sn'; })();
+    const q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+    let vc = '', ac = '', speed = '';
+    if (P.hls) {
+      const lv = P.hls.levels && P.hls.levels[P.hls.currentLevel];
+      if (lv) { vc = lv.videoCodec || ''; ac = lv.audioCodec || ''; }
+      if (P.hls.bandwidthEstimate) speed = (P.hls.bandwidthEstimate / 1e6).toFixed(1) + ' Mbit/sn (tahmini)';
+    }
+    if (P.mts) {
+      const mi = P.mts.mediaInfo || {}, st = P.mts.statisticsInfo || {};
+      vc = mi.videoCodec || ''; ac = mi.audioCodec || '';
+      if (st.speed) speed = (st.speed * 8 / 1000).toFixed(1) + ' Mbit/sn';
+    }
+    L.push(`Kanal:        ${it.name}`);
+    L.push(`Motor:        ${ENGINE_NAME[P.engine] || '—'}${P.probeType ? '  (algılanan tür: ' + P.probeType.toUpperCase() + ')' : ''}`);
+    L.push(`Bağlantı:     ${App.net.useProxy ? 'yerel sunucu üzerinden' : 'doğrudan'}`);
+    L.push(`Arabellek:    ${buf}   (mod: ${({ smooth: 'Akıcı', balanced: 'Dengeli', low: 'Düşük gecikme' })[bufferMode()]})`);
+    L.push(`Çözünürlük:   ${video.videoWidth ? video.videoWidth + '×' + video.videoHeight : '—'}`);
+    L.push(`Kodek:        ${[vc, ac].filter(Boolean).join(' / ') || '—'}`);
+    if (speed) L.push(`İndirme hızı: ${speed}`);
+    if (q) L.push(`Düşen kare:   ${q.droppedVideoFrames} / ${q.totalVideoFrames}`);
+    L.push(`Durum:        ${video.paused ? 'duraklatıldı' : video.readyState < 3 ? 'arabelleğe alınıyor' : 'oynatılıyor'} · yeniden bağlanma: ${P.retries}`);
+    L.push(`Adres türü:   ${P.extOf(it.url) ? '.' + P.extOf(it.url) : 'uzantısız'}`);
+    if (P.log.length) L.push('', 'Son olaylar:', ...P.log);
+    return L.join('\n');
+  }
+  const diagShow = (on) => {
+    $('#diag').hidden = !on; $('#btnInfo').classList.toggle('on', on);
+    clearInterval(diagTimer);
+    if (on) { const f = () => { $('#diagText').textContent = diagText(); }; f(); diagTimer = setInterval(f, 1000); }
+  };
+  $('#btnInfo').onclick = () => diagShow($('#diag').hidden);
+  $('#diagClose').onclick = () => diagShow(false);
+  $('#diagCopy').onclick = () => navigator.clipboard.writeText(diagText()).then(() => App.toast('Yayın bilgisi kopyalandı.'), () => App.toast('Kopyalanamadı.'));
+
   $('#btnRec').onclick = () => (App.recorder.active ? App.recorder.stop() : App.recorder.start());
 
   /* ---------- Canlı yayın kaydı ---------- */

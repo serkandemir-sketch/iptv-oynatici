@@ -95,6 +95,46 @@ function proxy(target, req, res, ua, hops = 0) {
   res.on('close', () => up.destroy()); // izleyici ayrılınca yayını indirmeyi bırak
 }
 
+/**
+ * Yayının ilk baytlarına bakıp türünü belirler (hls / ts / flv / mp4) ve bağlantıyı hemen kapatır.
+ * Uzantısız adreslerde oynatıcının doğru motoru ilk denemede seçmesini sağlar.
+ */
+function probe(target, ua, res, hops = 0) {
+  const done = (o) => { if (!res.headersSent) { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); } };
+  let url;
+  try { url = new URL(target); } catch { return done({ ok: false, error: 'Geçersiz adres' }); }
+  if (!/^https?:$/.test(url.protocol)) return done({ ok: false, error: 'Desteklenmeyen adres' });
+  const lib = url.protocol === 'https:' ? https : http;
+  const up = lib.get(url, { headers: { 'user-agent': ua || 'Mozilla/5.0', accept: '*/*', 'accept-encoding': 'identity' }, timeout: 12000 }, (ur) => {
+    const code = ur.statusCode || 0, ct = String(ur.headers['content-type'] || '');
+    if (code >= 300 && code < 400 && ur.headers.location && hops < 6) {
+      ur.resume(); up.destroy();
+      return probe(new URL(ur.headers.location, url).href, ua, res, hops + 1);
+    }
+    if (code >= 400) { up.destroy(); return done({ ok: false, status: code, contentType: ct }); }
+    let buf = Buffer.alloc(0);
+    const finish = () => {
+      clearTimeout(t); up.destroy();
+      const head = buf.toString('latin1', 0, Math.min(buf.length, 64)).replace(/^﻿|^\xEF\xBB\xBF/, '').trimStart();
+      let type = '';
+      if (head.startsWith('#EXTM3U')) type = 'hls';
+      else if (buf[0] === 0x47 && (buf.length < 189 || buf[188] === 0x47)) type = 'ts';
+      else if (head.startsWith('FLV')) type = 'flv';
+      else if (buf.toString('latin1', 4, 8) === 'ftyp') type = 'mp4';
+      else if (/mpegurl/i.test(ct)) type = 'hls';
+      else if (/mp2t/i.test(ct)) type = 'ts';
+      else if (/flv/i.test(ct)) type = 'flv';
+      done({ ok: true, type, contentType: ct, finalUrl: url.href });
+    };
+    const t = setTimeout(finish, 6000);
+    ur.on('data', (c) => { buf = Buffer.concat([buf, c]); if (buf.length >= 376) finish(); });
+    ur.on('end', finish);
+    ur.on('error', finish);
+  });
+  up.on('timeout', () => up.destroy(new Error('timeout')));
+  up.on('error', (e) => done({ ok: false, error: e.message }));
+}
+
 function fail(res, code, msg) {
   if (res.headersSent) return res.destroy();
   res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
@@ -124,6 +164,7 @@ function createServer(root = ROOT) {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ ok: true, proxy: true }));
     }
+    if (u.pathname === '/api/probe') return probe(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', res);
     if (u.pathname === '/proxy') return proxy(u.searchParams.get('url') || '', req, res, u.searchParams.get('ua') || '');
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'İzin verilmiyor');
     serveStatic(u.pathname, res, root);

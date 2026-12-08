@@ -78,6 +78,10 @@ body:not([data-view=live]) .stage.playing:not(.theater) video { aspect-ratio: 16
 .rec-badge { position: absolute; top: 12px; left: 12px; background: #dc2626; color: #fff; padding: 4px 10px;
   border-radius: 6px; font-weight: 600; font-size: 13px; animation: blink 1.5s infinite; }
 @keyframes blink { 50% { opacity: .6; } }
+.diag { position: absolute; top: 12px; right: 12px; width: min(460px, 90%); max-height: 80%; overflow: auto; z-index: 2;
+  background: #000c; color: #e6e8ee; border: 1px solid #ffffff22; border-radius: 10px; padding: 10px 12px; }
+.diag-head { display: flex; align-items: center; gap: 8px; } .diag-head b { flex: 1; }
+.diag pre { margin: 8px 0 0; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
 .np { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); color: var(--text); }
 .np img { width: 44px; height: 44px; object-fit: contain; flex: none; }
 .np-text { flex: 1; min-width: 0; }

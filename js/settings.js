@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.0.1';
+  const VERSION = '2.0.2';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -91,6 +91,13 @@
     const fmt = el('select', {}, new Option('HLS (m3u8)', 'm3u8'), new Option('MPEG-TS (ts)', 'ts'));
     fmt.value = App.prefs.get('xtFormat', 'm3u8');
     fmt.onchange = () => { App.prefs.set('xtFormat', fmt.value); App.toast('Değişiklik, liste yenilenince uygulanır.'); };
+    const buf = el('select', {}, new Option('Akıcı (önerilen, daha az takılma)', 'smooth'), new Option('Dengeli', 'balanced'), new Option('Düşük gecikme', 'low'));
+    buf.value = App.prefs.get('bufferMode', 'smooth');
+    buf.onchange = () => { App.prefs.set('bufferMode', buf.value); replay(); };
+    const eng = el('select', {}, new Option('Otomatik (önerilen)', 'auto'), new Option('MPEG-TS (mpegts.js)', 'mpegts'), new Option('HLS (hls.js)', 'hls'));
+    eng.value = App.prefs.get('liveEngine', 'auto');
+    eng.onchange = () => { App.prefs.set('liveEngine', eng.value); replay(); };
+    const replay = () => { const it = App.player.item; if (it && it.kind === 'live') App.player.play(it); };
     return panel('Oynatma ve bağlantı',
       N.hasServer
         ? el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: App.prefs.get('proxy', true),
@@ -98,6 +105,9 @@
         : el('p', { class: 'small' }, '⚠️ Program yerel sunucu olmadan açılmış. Birçok IPTV sunucusu tarayıcıdan doğrudan erişime izin vermez; kayıt ve indirme de etkilenebilir. ',
           'Klasörde ', el('code', {}, 'node server.js'), ' komutunu çalıştırıp ', el('code', {}, 'http://localhost:8080'), ' adresini açın.'),
       el('div', { class: 'form', style: 'margin-top:12px' },
+        el('label', {}, 'Arabellek', buf),
+        el('label', {}, 'Canlı yayın oynatıcısı', eng),
+        el('p', { class: 'muted small full' }, 'Takılma oluyorsa "Akıcı" modu kullanın. Yayın belirli bir oynatıcıyla açılmıyorsa oynatıcıyı elle seçebilirsiniz. Değişiklikler kanal yeniden açılınca uygulanır.'),
         el('label', {}, 'Xtream canlı yayın biçimi', fmt),
         el('label', {}, 'Sunucuya gönderilecek User-Agent', ua)));
   }
