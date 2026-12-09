@@ -1,6 +1,13 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.4.1', [
+    'TV: yazma kutusunda OK\'a basınca programın kendi ekran klavyesi açılır; kumandanın ok tuşları ve OK ile (ya da rakam tuşlarıyla) yazılır',
+    'Ekran klavyesi Türkçe harfli (ğ, ü, ş, ı, ö, ç); büyük harf, simgeler, Sil, Temizle ve Tamam düğmeleri var. Geri tuşu klavyeyi kapatır',
+    'Yeni temalar: MimiTV (koyu) ve MimiTV Açık, kedi simgesinin renkleriyle',
+    'TV\'de seçili öğenin rengi artık temaya uyuyor',
+    'MİMİ ve ÇOCUK profillerinin temaları ayrı saklanır. Çocuk profilinde kenar menüde "🎨 Renkler" düğmesi var',
+  ]],
   ['2.4.0', [
     'Programın yeni adı MimiTV; yeni sevimli kedi simgesi (bilgisayarda ve TV\'de)',
     'Filmler ve Diziler sayfalarının üstünde "İzlemeye devam et" sırası: tek basışta kaldığınız yerden devam edersiniz',

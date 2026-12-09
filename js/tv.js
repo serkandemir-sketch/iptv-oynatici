@@ -64,7 +64,7 @@
   const list = $('#liveList');
   list.removeAttribute('tabindex'); // TV'de listenin kendisi değil satırları seçilir
   const pf = () => App.profile && App.profile.open && App.profile.open() && $('#profiles');
-  const scope = () => pf() || ($('#modal').open ? $('#modal') : document.querySelector('.ctx:not([hidden])') || document.body);
+  const scope = () => ($('#tvkb') && $('#tvkb').open && $('#tvkb')) || pf() || ($('#modal').open ? $('#modal') : document.querySelector('.ctx:not([hidden])') || document.body);
   const skip = (e) => e.disabled || e.matches('.lt-ch button, .lt-prog') || e.getAttribute('tabindex') === '-2';
   const inView = (c) => c.width >= 2 && c.height >= 2 && c.bottom > 0 && c.right > 0 && c.top < innerHeight && c.left < innerWidth;
   /** Öğe gerçekten görünüyor mu (ör. sabit bir başlığın altında kalmamış mı)? Birkaç noktaya bakar. */
@@ -122,22 +122,83 @@
   }
   const canScroll = (b, dir) => (dir === 'down' ? b.scrollTop + b.clientHeight < b.scrollHeight - 2 : dir === 'up' ? b.scrollTop > 2
     : dir === 'right' ? b.scrollLeft + b.clientWidth < b.scrollWidth - 2 : b.scrollLeft > 2);
-  // Yazma kutuları: üzerine gelince klavye açılmaz (salt okunur); OK'a basınca yazılabilir olur ve klavye açılır
+  // Yazma kutuları: üzerine gelince Android klavyesi açılmaz (salt okunur). OK'a basınca programın kendi
+  // ekran klavyesi açılır; kumandanın ok tuşları ve OK ile, ya da rakam tuşlarıyla yazılır.
   const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file]):not([type=color]), textarea';
   function quiet(e) {
     if (!e.matches(TEXT) || e.readOnly) return;
     e.readOnly = true; e.dataset.tvRo = '1';
   }
-  function edit(e) {
-    if (e.dataset.tvRo) { e.readOnly = false; delete e.dataset.tvRo; }
-    e.blur(); e.focus();
-    try { const n = (e.value || '').length; e.setSelectionRange(n, n); } catch {}
-    try { A && A.showKeyboard && A.showKeyboard(); } catch {}
+  document.addEventListener('focusin', (ev) => { const e = ev.target; if (e && e.matches && !e.closest('#tvkb')) quiet(e); }, true);
+
+  const kb = el('dialog', { id: 'tvkb', class: 'tvkb' });
+  document.body.append(kb);
+  let kbT = null, kbUpper = false, kbSym = false;
+  const ROWS = { letters: ['1234567890', 'QWERTYUIOPĞÜ', 'ASDFGHJKLŞİ', 'ZXCVBNMÖÇ.'], symbols: ['1234567890', '.,:;/\\-_@', '!?&=+*#%()', '\'"<>[]{}~|'] };
+  const kbShow = () => { const t = kbT; if (!t) return; const v = t.value || ''; kb.querySelector('.kb-val').textContent = v; kb.querySelector('.kb-ph').hidden = !!v; };
+  const kbSet = (v) => {
+    const t = kbT; if (!t) return;
+    const max = +t.getAttribute('maxlength') || 0;
+    if (max > 0) v = v.slice(0, max);
+    if (t.type === 'number' || t.inputMode === 'numeric') v = v.replace(/[^0-9]/g, '');
+    t.value = v; t.dispatchEvent(new Event('input', { bubbles: true }));
+    kbShow();
+  };
+  function kbDraw() {
+    const prev = document.activeElement && kb.contains(document.activeElement) ? document.activeElement.dataset.c : null;
+    const key = (ch) => { const s = kbUpper ? ch.toLocaleUpperCase('tr') : ch.toLocaleLowerCase('tr'); return el('button', { 'data-c': ch, 'data-v': s }, s); };
+    const rows = (kbSym ? ROWS.symbols : ROWS.letters).map((r) => el('div', { class: 'kb-row' }, ...[...r].map(key)));
+    kb.replaceChildren(el('div', { class: 'kb-box' },
+      el('div', { class: 'kb-top' }, el('small', {}, kbT.placeholder || kbT.getAttribute('aria-label') || 'Yazın'),
+        el('div', { class: 'kb-field' }, el('span', { class: 'kb-ph' }, kbT.placeholder || ''), el('span', { class: 'kb-val' }), el('i', { class: 'kb-caret' }))),
+      ...rows,
+      el('div', { class: 'kb-row' },
+        el('button', { 'data-c': 'case', class: 'wide' + (kbUpper ? ' on' : '') }, '⇧ ' + (kbUpper ? 'ABC' : 'abc')),
+        el('button', { 'data-c': 'sym', class: 'wide' }, kbSym ? 'ABC' : '?123'),
+        el('button', { 'data-c': 'space', class: 'xwide' }, 'Boşluk'),
+        el('button', { 'data-c': 'del', class: 'wide' }, '⌫ Sil'),
+        el('button', { 'data-c': 'clear', class: 'wide' }, 'Temizle'),
+        el('button', { 'data-c': 'ok', class: 'wide ok' }, '✓ Tamam'))));
+    kbShow();
+    const f = (prev && kb.querySelector(`[data-c="${CSS.escape(prev)}"]`)) || kb.querySelector('[data-c="Q"]') || kb.querySelector('[data-c="1"]');
+    if (f) f.focus();
   }
-  document.addEventListener('focusout', (ev) => {
-    const e = ev.target;
-    if (e && e.dataset && e.dataset.tvRo) { e.readOnly = false; delete e.dataset.tvRo; }
+  function kbOpen(t) {
+    kbT = t; kbSym = false;
+    kbUpper = false;
+    if (!kb.open) kb.showModal();
+    kbDraw();
+  }
+  function kbClose(submit) {
+    const t = kbT; kbT = null;
+    if (kb.open) kb.close();
+    if (!t) return;
+    focus(t);
+    if (submit) {
+      t.dispatchEvent(new Event('change', { bubbles: true }));
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+    }
+  }
+  kb.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !kbT) return;
+    const c = b.dataset.c, v = kbT.value || '';
+    if (c === 'ok') return kbClose(true);
+    if (c === 'del') return kbSet(v.slice(0, -1));
+    if (c === 'clear') return kbSet('');
+    if (c === 'space') return kbSet(v + ' ');
+    if (c === 'case') { kbUpper = !kbUpper; return kbDraw(); }
+    if (c === 'sym') { kbSym = !kbSym; return kbDraw(); }
+    kbSet(v + b.dataset.v);
+  });
+  kb.addEventListener('cancel', (e) => { e.preventDefault(); kbClose(false); });
+  // Klavye açıkken kumandanın rakam tuşları ve (varsa) fiziksel klavye doğrudan yazar
+  window.addEventListener('keydown', (e) => {
+    if (!kb.open || !kbT || !e.isTrusted) return;
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ' || e.key === ' ' && document.activeElement === document.body) { e.preventDefault(); e.stopImmediatePropagation(); kbSet((kbT.value || '') + e.key); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopImmediatePropagation(); kbSet((kbT.value || '').slice(0, -1)); }
   }, true);
+  T.kbOpen = (t) => kbOpen(t);
+  T.kbIsOpen = () => kb.open;
   function focus(e) {
     if (!e) return false;
     quiet(e);
@@ -153,6 +214,7 @@
     if (r) focus(r.querySelector('.lt-ch'));
   }
   function start() {
+    if (kb.open) { const b = kb.querySelector('button'); return b ? focus(b) : false; }
     if (pf()) { const b = pf().querySelector('button'); return b ? focus(b) : false; }
     const order = ['#modal[open] button:not(.m-close), #modal[open] input', '.ctx:not([hidden]) button', `#view-${App.view.current} .lt-row.active .lt-ch`, `#view-${App.view.current} .lt-ch`, `#view-${App.view.current} .card`, `#view-${App.view.current} button`, '.rail button'];
     for (const s of order) for (const e of document.querySelectorAll(s)) if (usable(e)) return focus(e);
@@ -257,6 +319,7 @@
   };
   let enterDown = null, longDone = false;
   window.addEventListener('keydown', (e) => {
+    if (!e.isTrusted) return; // programın kendi gönderdiği tuşlar (ör. klavyedeki "Tamam" → Enter)
     if (pend && DIRS[e.key] !== pend) flush(); // başka bir tuş: önce bekleyen hareketi uygula (ör. aşağı + OK)
     const a = document.activeElement;
     const typing = a && a.matches(TEXT) && !a.readOnly;
@@ -287,12 +350,13 @@
     e.preventDefault();
     if (a.matches('select')) { try { a.showPicker(); } catch { a.focus(); } }
     else if (a.matches('input[type=checkbox], input[type=radio]')) a.click();
-    else if (a.matches(TEXT)) { if (a.readOnly && a.dataset.tvRo) edit(a); else a.focus(); }
+    else if (a.matches(TEXT)) { if (!a.readOnly || a.dataset.tvRo) kbOpen(a); }
     else a.click();
   }, true);
 
   /** Kumandadaki Geri tuşu. Yapılacak bir şey yoksa false döner (uygulama çıkışı sorar). */
   T.back = () => {
+    if (kb.open) { kbClose(false); return true; }
     if (pf()) return App.profile.back();
     if ($('#modal').open) { App.modal.close(); setTimeout(start, 30); return true; }
     const ctx = document.querySelector('.ctx:not([hidden])');

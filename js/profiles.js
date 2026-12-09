@@ -357,6 +357,10 @@
     b.addEventListener('click', () => P.show('pick'));
     const s = document.querySelector('.rail [data-view=settings]');
     s ? s.after(b) : $('#rail').append(b);
+    // Çocuk profilinde kendi rengini seçmek için (MİMİ'de tema Ayarlar'dan seçilir)
+    const t = el('button', { id: 'railTheme', title: 'Renkler' }, el('span', {}, '🎨'), 'Renkler');
+    t.addEventListener('click', () => App.themes.picker());
+    b.before(t);
   }
 
   App.on('profile', () => { if (!App.live) return; App.live.refreshGroups(); App.live.filter(); App.live.syncRail(); App.live.drawInfo(); });
