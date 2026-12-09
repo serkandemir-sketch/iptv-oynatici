@@ -1,7 +1,7 @@
 {
   "name": "iptv-oynatici",
   "productName": "IPTV Oynatıcı",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "Açık kaynaklı IPTV oynatıcı",
   "author": "MarcoPaşa",
   "license": "MIT",
@@ -63,7 +63,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "IPTV Oynatıcı",
+      "shortcutName": "MimiTV",
       "installerLanguages": [
         "tr_TR"
       ],

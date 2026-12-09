@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb4d4"/><stop offset="1" stop-color="#9f86ff"/></linearGradient>
+    <radialGradient id="fur" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#fffaf2"/><stop offset="1" stop-color="#ffe7cc"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <ellipse cx="256" cy="458" rx="150" ry="18" fill="#6d4bd1" opacity=".25"/>
+  <path d="M104 250 C96 160 116 96 152 70 C168 60 182 66 194 80 L252 168 Z" fill="url(#fur)"/>
+  <path d="M408 250 C416 160 396 96 360 70 C344 60 330 66 318 80 L260 168 Z" fill="url(#fur)"/>
+  <path d="M136 214 C134 160 144 122 158 104 C166 98 174 101 181 110 L222 172 Z" fill="#ffb3c7"/>
+  <path d="M376 214 C378 160 368 122 354 104 C346 98 338 101 331 110 L290 172 Z" fill="#ffb3c7"/>
+  <ellipse cx="256" cy="300" rx="176" ry="150" fill="url(#fur)"/>
+  <path d="M232 160 q8 26 0 46 M256 156 q8 30 0 52 M280 160 q8 26 0 46" stroke="#ffb067" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <ellipse cx="186" cy="296" rx="32" ry="38" fill="#2d1b3d"/>
+  <ellipse cx="326" cy="296" rx="32" ry="38" fill="#2d1b3d"/>
+  <circle cx="197" cy="282" r="12" fill="#fff"/><circle cx="337" cy="282" r="12" fill="#fff"/>
+  <circle cx="176" cy="312" r="5.5" fill="#fff"/><circle cx="316" cy="312" r="5.5" fill="#fff"/>
+  <ellipse cx="140" cy="352" rx="30" ry="17" fill="#ff8fb1" opacity=".65"/>
+  <ellipse cx="372" cy="352" rx="30" ry="17" fill="#ff8fb1" opacity=".65"/>
+  <path d="M242 334 Q256 326 270 334 Q264 350 256 352 Q248 350 242 334 Z" fill="#ff6f9c"/>
+  <path d="M256 352 Q256 370 236 372 M256 352 Q256 370 276 372" stroke="#2d1b3d" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M112 326 L52 312 M112 346 L50 352 M400 326 L460 312 M400 346 L462 352" stroke="#2d1b3d" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+  <path d="M352 168 L314 140 Q300 170 316 198 Z M352 168 L392 142 Q404 172 388 198 Z" fill="#ff4f8b"/>
+  <circle cx="352" cy="169" r="15" fill="#ff2f76"/>
+</svg>

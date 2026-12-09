@@ -27,6 +27,12 @@
     return KIDS_GROUP.test(g) && (tr || TR_KIDS.test(g)); // "TR | ÇOCUK" gibi kategoriler
   }
 
+  // Film ve dizi kategorileri (ör. "Çocuk Filmleri", "Animasyon", "Çizgi Diziler", "Disney")
+  const VOD_KIDS = /cocuk|cizgi|animasyon|animation|animated|\bkids?\b|children|cartoon|disney|pixar|dreamworks|masal/;
+  const vodKids = (g) => { const n = App.norm(g); return !!n && VOD_KIDS.test(n) && !ADULT.test(n) && !FOREIGN.test(n) && !/anime\b/.test(n); };
+  const vodData = (kind) => (kind === 'movie' ? App.sources.data.movies : App.sources.data.series) || [];
+  const vodCache = {};
+
   let cache = null;
   const P = (App.profile = {
     kids: TV, // TV'de profil seçilene kadar güvenli tarafta kal
@@ -45,7 +51,65 @@
       return items;
     },
     get manual() { return Array.isArray(App.prefs.get('kidsChannels', null)); },
+
+    /** Listedeki tüm film/dizi kategorileri ve önerilen çocuk kategorileri. */
+    vodAllGroups(kind) { return [...new Set(vodData(kind).map((x) => x.group || ''))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'tr')); },
+    vodSuggested(kind) { return this.vodAllGroups(kind).filter(vodKids); },
+    /** Çocuk profilinde açık olan kategoriler (elle seçilmişse onlar, yoksa öneriler). */
+    vodGroups(kind) {
+      const d = vodData(kind), v = App.prefs.v, c = vodCache[kind];
+      if (c && c.d === d && c.v === v) return c.set;
+      const saved = (App.prefs.get('kidsVod', null) || {})[kind];
+      const set = new Set(Array.isArray(saved) ? saved : this.vodSuggested(kind));
+      vodCache[kind] = { d, v, set, items: null };
+      return set;
+    },
+    vodItems(kind) {
+      const set = this.vodGroups(kind), c = vodCache[kind];
+      if (!c.items) c.items = vodData(kind).filter((x) => set.has(x.group));
+      return c.items;
+    },
+    vodManual(kind) { return Array.isArray((App.prefs.get('kidsVod', null) || {})[kind]); },
+    /** "İzlemeye devam et"teki bir öğe çocuk profilinde hâlâ açık mı? */
+    vodAllowedCont(c) { return this.vodGroups(c.kind === 'movie' ? 'movie' : 'series').has(c.group); },
   });
+
+  /* ---------- Çocuk film / dizi kategorilerini seçme ---------- */
+  P.pickVod = (kind) => {
+    const word = kind === 'movie' ? 'film' : 'dizi';
+    const groups = P.vodAllGroups(kind);
+    if (!groups.length) return App.toast(`Etkin listede ${word} yok.`);
+    const sel = new Set(P.vodGroups(kind));
+    const counts = new Map(); for (const x of vodData(kind)) counts.set(x.group, (counts.get(x.group) || 0) + 1);
+    const sug = new Set(P.vodSuggested(kind));
+    const q = el('input', { type: 'search', placeholder: '🔎 Kategori ara (ör. çocuk, animasyon, çizgi)', style: 'flex:1;min-width:180px' });
+    const count = el('b', {}), box = el('div', { class: 'kc-list' });
+    const draw = () => {
+      count.textContent = `${sel.size} kategori seçili`;
+      const s = App.norm(q.value);
+      const list = groups.filter((g) => !s || App.norm(g).includes(s)).sort((a, b) => (sel.has(b) - sel.has(a)) || (sug.has(b) - sug.has(a)));
+      box.replaceChildren(...list.map((g) => {
+        const cb = el('input', { type: 'checkbox', checked: sel.has(g) });
+        cb.onchange = () => { cb.checked ? sel.add(g) : sel.delete(g); count.textContent = `${sel.size} kategori seçili`; };
+        return el('label', { class: 'kc-row' }, cb, el('div', { class: 'row-text' }, el('b', {}, (sug.has(g) ? '★ ' : '') + g), el('small', {}, `${counts.get(g) || 0} ${word}`)));
+      }), !list.length && el('p', { class: 'muted small' }, 'Kategori bulunamadı.'));
+    };
+    q.addEventListener('input', App.debounce(draw, 200));
+    App.modal.open(el('h2', {}, kind === 'movie' ? '🎬 Çocuk profilindeki film kategorileri' : '🎞️ Çocuk profilindeki dizi kategorileri'),
+      el('p', { class: 'small' }, `Çocuk profilinde yalnızca işaretli kategorilerdeki ${word}ler görünür. ★ işaretliler çocuk kategorisi olarak önerilenlerdir.`),
+      el('div', { class: 'm-actions' }, count,
+        el('button', { class: 'btn', onclick: () => { for (const g of sug) sel.add(g); draw(); } }, '★ Önerilenleri ekle'),
+        el('button', { class: 'btn', onclick: () => { sel.clear(); draw(); } }, 'Hepsini kaldır')),
+      el('div', { class: 'm-actions' }, q), box,
+      el('div', { class: 'm-actions' },
+        el('button', { class: 'btn primary', onclick: () => {
+          const all = { ...(App.prefs.get('kidsVod', null) || {}) }; all[kind] = [...sel];
+          App.prefs.set('kidsVod', all); App.modal.close(); App.emit('profile');
+          App.toast(`Çocuk profili: ${sel.size} ${word} kategorisi kaydedildi.` + (TV ? '' : ' TV\'ye aktarmak için Yedekleme → 📺 TV\'ye gönder.'));
+        } }, 'Kaydet'),
+        el('button', { class: 'btn', onclick: () => App.modal.close() }, 'Vazgeç')));
+    draw();
+  };
 
   /* ---------- Kanal seçme penceresi (bilgisayarda ve TV'de MİMİ profilinde) ---------- */
   P.pick = () => {
@@ -99,11 +163,15 @@
   P.panel = () => {
     const n = P.list().length;
     return el('div', { class: 'panel' }, el('h2', {}, '👤 Profiller (TV)'),
-      el('p', { class: 'small' }, 'TV uygulaması açılırken iki profil sorar: MİMİ (PIN ile korunur, her şey açık) ve ÇOCUK (yalnızca seçilen çocuk kanalları).'),
+      el('p', { class: 'small' }, 'TV uygulaması açılırken iki profil sorar: MİMİ (PIN ile korunur, her şey açık) ve ÇOCUK (yalnızca seçilen çocuk kanalları, filmleri ve dizileri).'),
       el('div', { class: 'line' },
         el('div', { class: 'row-text' }, el('b', {}, `🧸 Çocuk kanalları: ${n}`),
           el('small', {}, P.manual ? 'Elle seçildi.' : 'Listenizdeki Türkiye çocuk kanalları kendiliğinden seçildi.')),
         el('button', { class: 'btn primary', onclick: P.pick }, 'Kanalları seç')),
+      ...['movie', 'series'].map((k) => el('div', { class: 'line' },
+        el('div', { class: 'row-text' }, el('b', {}, `${k === 'movie' ? '🎬 Çocuk film' : '🎞️ Çocuk dizi'} kategorileri: ${P.vodGroups(k).size} (${P.vodItems(k).length} ${k === 'movie' ? 'film' : 'dizi'})`),
+          el('small', {}, P.vodManual(k) ? 'Elle seçildi.' : 'Çocuk, animasyon, çizgi film gibi kategoriler kendiliğinden seçildi.')),
+        el('button', { class: 'btn', onclick: () => P.pickVod(k) }, 'Kategorileri seç'))),
       TV && el('div', { class: 'm-actions' },
         el('button', { class: 'btn', onclick: () => P.show('verify') }, '🔑 MİMİ PIN\'ini değiştir'),
         el('button', { class: 'btn', onclick: () => P.show('pick') }, '👤 Profil değiştir')),
@@ -147,7 +215,7 @@
         el('h1', {}, 'Kim izliyor?'),
         el('div', { class: 'pf-tiles' },
           tile('mimi', '👨‍👩‍👧', 'MİMİ', '🔒 PIN ile'),
-          tile('kids', '🧸', 'ÇOCUK', 'Çocuk kanalları'))));
+          tile('kids', '🧸', 'ÇOCUK', 'Çizgi film ve çocuk kanalları'))));
     } else {
       const [t, sub] = TITLES[mode];
       const len = mode === 'math' ? 0 : 4;
@@ -223,7 +291,7 @@
   }
   function apply() {
     document.documentElement.classList.toggle('kids', P.kids);
-    if (P.kids && App.view.current !== 'live') App.view.show('live');
+    if (P.kids && !KIDS_VIEWS.includes(App.view.current)) App.view.show('live');
     App.emit('profile');
   }
   function enter(p) {
@@ -268,7 +336,8 @@
   /* ---------- Çocuk profilinde kısıtlamalar ---------- */
   // Başka sayfalara (filmler, ayarlar…) geçilmez
   const show = App.view.show;
-  App.view.show = function (name) { return show.call(this, P.kids && name !== 'live' ? 'live' : name); };
+  const KIDS_VIEWS = ['live', 'movies', 'series'];
+  App.view.show = function (name) { return show.call(this, P.kids && !KIDS_VIEWS.includes(name) ? 'live' : name); };
   // Basılı tutunca / sağ tıkla açılan kanal menüsü yok
   window.addEventListener('contextmenu', (e) => { if (P.kids || !ov.hidden) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   // Program kutusuna basınca hatırlatıcı/arşiv yerine kanal açılır
@@ -282,13 +351,13 @@
   const upd = App.tv.onUpdate;
   App.tv.onUpdate = (u) => { if (P.kids && u.status === 'available') { pendingUpdate = u; return; } upd(u); };
 
-  // Kenar menüsünde profil değiştirme düğmesi (app.js düğmelere tıklama işlevini bağladıktan sonra eklenir)
-  setTimeout(() => {
+  // Kenar menüsünde profil değiştirme düğmesi (data-view yok: app.js'in sayfa geçişi bağlamaz)
+  {
     const b = el('button', { id: 'railProfile', title: 'Profil değiştir' }, el('span', {}, '👤'), 'Profil');
-    b.onclick = () => P.show('pick');
+    b.addEventListener('click', () => P.show('pick'));
     const s = document.querySelector('.rail [data-view=settings]');
     s ? s.after(b) : $('#rail').append(b);
-  }, 0);
+  }
 
   App.on('profile', () => { if (!App.live) return; App.live.refreshGroups(); App.live.filter(); App.live.syncRail(); App.live.drawInfo(); });
 

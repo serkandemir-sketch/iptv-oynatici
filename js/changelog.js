@@ -1,6 +1,13 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.4.0', [
+    'Programın yeni adı MimiTV; yeni sevimli kedi simgesi (bilgisayarda ve TV\'de)',
+    'Filmler ve Diziler sayfalarının üstünde "İzlemeye devam et" sırası: tek basışta kaldığınız yerden devam edersiniz',
+    'Dizide bölüm bitince sırada bir sonraki bölüm hazır bekler (sezon geçişi dahil)',
+    'Çocuk profiline Filmler ve Diziler eklendi: yalnızca çocuk, animasyon, çizgi film gibi kategoriler görünür',
+    'Çocuk film/dizi kategorileri Ayarlar → Profiller bölümünden değiştirilebilir; çocuğun "İzlemeye devam et" sırası ayrıdır',
+  ]],
   ['2.3.1', [
     'TV: kumandayla yazma kutularının üzerine gelince klavye artık kendiliğinden açılmıyor; gezinme yavaşlamıyor',
     'Yazmak için kutunun üzerindeyken OK\'a basın, klavye o zaman açılır',

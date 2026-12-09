@@ -32,6 +32,7 @@ input[type=color] { padding: 2px; width: 48px; height: 34px; }
 .rail { background: var(--panel); border-right: 1px solid var(--line); display: flex;
   flex-direction: column; gap: 4px; padding: 8px 6px; overflow-y: auto; }
 .brand { font-size: 28px; text-align: center; padding: 6px 0 10px; }
+.brand img { width: 46px; height: 46px; border-radius: 13px; display: block; margin: 0 auto; }
 .rail button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px;
   border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: 11.5px/1.2 inherit; cursor: pointer; }
 .rail button span { font-size: 20px; }
@@ -409,7 +410,8 @@ body[data-view=live] .stage:not(.theater) .cu-bar input[type=range] { min-width:
 .pf-pad button:focus, .pf-links button:focus { background: #1e3a8a; outline: 3px solid #60a5fa; }
 .pf-links { display: flex; gap: 16px; justify-content: center; margin-top: 18px; }
 .pf-links button { background: none; border: 1px solid transparent; color: var(--muted); font: inherit; font-size: 17px; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
-html.kids .rail button:not(#railLive):not(#railProfile), html.kids #view-live .cats, html.kids #liveSearch, html.kids .find,
+html.kids .rail button:not(#railLive):not(#railProfile):not([data-view=movies]):not([data-view=series]),
+html.kids #movieGroup, html.kids #seriesGroup, html.kids #view-live .cats, html.kids #liveSearch, html.kids .find,
 html.kids #liveGroup, html.kids .lt-ch .heart, html.kids .lt-ch .more, html.kids .li-head .heart, html.kids .li-actions,
 html.kids .li-row .icon { display: none !important; }
 .kc-list { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
@@ -417,3 +419,11 @@ html.kids .li-row .icon { display: none !important; }
 .kc-row:focus-within { background: #1e3a8a; }
 .kc-row .logo, .kc-row img { width: 40px; height: 28px; object-fit: contain; }
 html.kids body[data-view=live] #view-live { grid-template-columns: minmax(0, 1fr); }
+
+/* İzlemeye devam et sırası (filmler / diziler) */
+.cont { padding: 14px 16px 0; }
+.cont[hidden] { display: none; }
+.cont h3 { margin: 0 0 8px; font-size: 16px; }
+.cont-list { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 10px; }
+.cont-card { flex: 0 0 150px; }
+.cont-card .meta small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

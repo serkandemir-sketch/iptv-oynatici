@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.3.1';
+  const VERSION = '2.4.0';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -163,7 +163,7 @@
       let tvs = [];
       try { tvs = (await (await fetch('api/tvscan', { cache: 'no-store' })).json()).tvs || []; } catch {}
       if (!tvs.length) {
-        found.replaceChildren(el('p', { class: 'small' }, 'TV bulunamadı. TV\'de IPTV Oynatıcı açık mı, TV ile bilgisayar aynı ağda mı?'),
+        found.replaceChildren(el('p', { class: 'small' }, 'TV bulunamadı. TV\'de MimiTV açık mı, TV ile bilgisayar aynı ağda mı?'),
           el('button', { class: 'btn', onclick: scan }, '🔎 Tekrar ara'));
         return;
       }
@@ -178,7 +178,7 @@
     };
     pin.onkeydown = (e) => e.key === 'Enter' && send(addr.value, pin.value);
     App.modal.open(el('h2', {}, '📺 Listeleri TV\'ye gönder'),
-      el('p', { class: 'small' }, 'TV\'de IPTV Oynatıcı uygulamasını açın. TV, bilgisayarla aynı ev ağındaysa kendiliğinden bulunur.'),
+      el('p', { class: 'small' }, 'TV\'de MimiTV uygulamasını açın. TV, bilgisayarla aynı ev ağındaysa kendiliğinden bulunur.'),
       found, msg,
       el('details', {}, el('summary', { class: 'small' }, 'TV bulunamazsa: adresi elle yazın'),
         el('p', { class: 'muted small' }, 'Adres ve PIN, TV\'deki uygulamada görünür (Ayarlar → TV uygulaması → Bilgisayardan liste aktar).'),
@@ -217,7 +217,7 @@
       el('button', { class: 'btn', id: 'updBtn', onclick: () => (App.update.status === 'ready' ? App.installUpdate() : window.desktop.checkUpdate()) },
         App.update.status === 'ready' ? 'Yeniden başlat ve güncelle' : 'Güncellemeleri denetle'));
     return panel('Hakkında',
-      el('p', {}, `IPTV Oynatıcı ${App.appVersion || VERSION} · Açık kaynak (MIT Lisansı).`),
+      el('p', {}, `MimiTV ${App.appVersion || VERSION} · Açık kaynak (MIT Lisansı).`),
       upd,
       el('p', { class: 'muted small' }, 'Bu program yalnızca bir oynatıcıdır ve içinde yayın bulunmaz. Yalnızca izleme hakkınız olan yayınları kullanın.'),
       el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0), FFmpeg (GPL 3.0).'));

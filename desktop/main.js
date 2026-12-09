@@ -30,7 +30,7 @@ app.setAppUserModelId('com.marcopasa.iptvoynatici'); // Windows bildirimleri iç
 function start() {
   const server = createServer(ROOT);
   server.on('error', (e) => {
-    dialog.showErrorBox('IPTV Oynatıcı başlatılamadı',
+    dialog.showErrorBox('MimiTV başlatılamadı',
       e.code === 'EADDRINUSE'
         ? `Gerekli bağlantı noktası (${PORT}) başka bir program tarafından kullanılıyor. O programı kapatıp tekrar deneyin.`
         : e.message);
@@ -44,7 +44,7 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
     width: 1400, height: 880, minWidth: 380, minHeight: 500,
-    backgroundColor: '#0f1115', title: 'IPTV Oynatıcı', show: false,
+    backgroundColor: '#0f1115', title: 'MimiTV', show: false,
     icon: path.join(ROOT, 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -97,7 +97,7 @@ function setupUpdater() {
   autoUpdater.on('checking-for-update', () => send({ status: 'checking' }));
   autoUpdater.on('update-available', (i) => {
     send({ status: 'downloading', version: i.version, percent: 0, notes: notesText(i.releaseNotes) });
-    notify('IPTV Oynatıcı güncellemesi', `Yeni sürüm ${i.version} bulundu, indiriliyor…`);
+    notify('MimiTV güncellemesi', `Yeni sürüm ${i.version} bulundu, indiriliyor…`);
   });
   autoUpdater.on('update-not-available', () => send({ status: 'latest' }));
   autoUpdater.on('download-progress', (p) => send({ ...updateState, status: 'downloading', percent: Math.round(p.percent) }));

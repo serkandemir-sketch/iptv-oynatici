@@ -1,4 +1,4 @@
-# IPTV Oynatıcı
+# MimiTV (IPTV Oynatıcı)
 
 Açık kaynaklı (MIT), tarayıcıda çalışan IPTV oynatıcı. Bilgisayarda, telefonda,
 tablette ve akıllı TV tarayıcısında kullanılabilir.
@@ -65,10 +65,12 @@ Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
 4. **Profiller:** TV uygulaması açılırken iki profil sorar:
    - **MİMİ**: PIN ile korunur, her şey açıktır. İlk PIN **9999**'dur; ilk girişte yeni PIN belirlemek zorunludur.
      PIN unutulursa PIN ekranındaki **"PIN'imi unuttum"** ile ekrana gelen çarpma-çıkarma işlemi çözülerek yeni PIN belirlenir.
-   - **ÇOCUK**: yalnızca çocuk kanalları görünür; menü, kategoriler, filmler ve ayarlar kapalıdır.
-     Listedeki Türkiye çocuk kanalları (TRT Çocuk, Minika, Planet Çocuk, TR Cartoon Network…) kendiliğinden seçilir.
-     Kanalları değiştirmek için MİMİ'de **Ayarlar → Profiller → Kanalları seç**; ya da bilgisayarda aynı yerden seçip
-     **📺 TV'ye gönder** ile aktarın.
+   - **ÇOCUK**: yalnızca çocuk kanalları, çocuk filmleri ve çocuk dizileri görünür; ayarlar, rehber ve kanal menüsü kapalıdır.
+     Listedeki Türkiye çocuk kanalları (TRT Çocuk, Minika, Planet Çocuk, TR Cartoon Network…) ile çocuk/animasyon/çizgi film
+     kategorileri kendiliğinden seçilir. Değiştirmek için MİMİ'de **Ayarlar → Profiller** (kanallar ve film/dizi kategorileri);
+     ya da bilgisayarda aynı yerden seçip **📺 TV'ye gönder** ile aktarın.
+5. **İzlemeye devam et:** Filmler ve Diziler sayfalarının üstünde yarım kalanlar durur; tek basışta kaldığınız yerden
+   devam edersiniz. Dizide bölüm bitince sıradaki bölüm hazır bekler.
    - Program 2 dakikadan uzun süre arka planda kalırsa (Ev tuşu, TV bekleme) profil yeniden sorulur.
 
 Yayınlar Android'in kendi oynatıcısıyla (donanım çözücüsü) oynatılır. Uygulama yeni sürümleri

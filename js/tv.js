@@ -51,6 +51,7 @@
         if (r.pos > r.dur - 90 || r.pos < 20) delete all[k]; else all[k] = { t: r.pos, d: r.dur, at: Date.now() };
         App.prefs.set('progress', all);
         App.emit('progress');
+        App.emit('watched', { it: T.cur, t: r.pos, d: r.dur });
       }
     }
   };
@@ -326,7 +327,7 @@
     if (!p.ip) return el('p', { class: 'muted' }, 'TV bir ağa bağlı görünmüyor. Wi-Fi veya kablo bağlantısını kontrol edin.');
     return el('div', { class: 'tv-pair' },
       el('ol', {},
-        el('li', {}, 'Bilgisayardaki IPTV Oynatıcı\'yı açın (TV ile aynı ev ağında olmalı).'),
+        el('li', {}, 'Bilgisayardaki MimiTV\'yi açın (TV ile aynı ev ağında olmalı).'),
         el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye gönder" düğmesine basın. TV kendiliğinden bulunur.'),
         el('li', {}, 'TV bulunamazsa açılan pencereye şunları yazın:')),
       el('div', { class: 'tv-code' },

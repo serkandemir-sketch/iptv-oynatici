@@ -244,7 +244,7 @@
       $('#npName').textContent = it ? it.name : 'Kanal seçilmedi';
       const logo = it && (it.logo || it.poster);
       $('#npLogo').hidden = !logo; if (logo) $('#npLogo').src = logo;
-      document.title = it ? it.name + ' — IPTV Oynatıcı' : 'IPTV Oynatıcı';
+      document.title = it ? it.name + ' — MimiTV' : 'MimiTV';
       $('#btnFav').textContent = it && App.favs.has(it) ? '★' : '☆';
       $('#btnFav').classList.toggle('on', !!(it && App.favs.has(it)));
       $('#btnRec').hidden = !(it && it.kind === 'live');
@@ -275,6 +275,7 @@
       const keys = Object.keys(all);
       if (keys.length > 400) keys.sort((a, b) => all[a].at - all[b].at).slice(0, 50).forEach((x) => delete all[x]);
       App.prefs.set('progress', all);
+      App.emit('watched', { it: this.item, t: video.currentTime, d: video.duration });
     },
     resumeFrom(it) { const p = App.prefs.get('progress', {})[it.url]; return p ? p.t : 0; },
   });
