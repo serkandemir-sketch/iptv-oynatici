@@ -381,3 +381,39 @@ body[data-view=live] .stage:not(.theater) .cu-bar input[type=range] { min-width:
 .tv-code > div { flex: 1; padding: 14px 18px; border-radius: 12px; background: var(--panel2, #1f2937); text-align: center; }
 .tv-code small { display: block; color: var(--muted); }
 .tv-code b { font-size: 34px; letter-spacing: 2px; }
+
+/* Profiller (TV): açılış ekranı, PIN tuş takımı ve çocuk profili */
+.pf { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at top, #1e293b, var(--bg) 70%); }
+.pf[hidden] { display: none; }
+.pf-box { text-align: center; }
+.pf h1 { font-size: 40px; margin: 0 0 8px; }
+.pf-sub { color: var(--muted); font-size: 20px; margin: 0 0 14px; }
+.pf-note { color: #fbbf24; font-size: 17px; margin: 0 0 12px; max-width: 560px; }
+.pf-tiles { display: flex; gap: 48px; justify-content: center; margin-top: 36px; }
+.pf-tile { width: 240px; padding: 28px 10px 22px; border-radius: 22px; border: 3px solid var(--line); background: var(--panel);
+  color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; font: inherit; }
+.pf-tile .pf-ico { font-size: 96px; line-height: 1.1; }
+.pf-tile b { font-size: 30px; letter-spacing: 2px; }
+.pf-tile small { color: var(--muted); font-size: 16px; }
+.pf-tile:focus, .pf-tile:hover { border-color: #60a5fa; background: #1e3a8a; outline: none !important; transform: scale(1.06); }
+.pf-dots { display: flex; gap: 18px; justify-content: center; margin: 6px 0; }
+.pf-dots i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--muted); }
+.pf-dots i.on { background: var(--text); border-color: var(--text); }
+.pf-math { font-size: 38px; font-weight: 700; margin: 4px 0 10px; letter-spacing: 1px; }
+.pf-ans { font-size: 34px; min-width: 200px; display: inline-block; padding: 6px 16px; border-bottom: 2px solid var(--muted); letter-spacing: 3px; }
+.pf-msg { min-height: 24px; color: #f87171; font-size: 18px; margin: 8px 0; }
+.pf-pad { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px; justify-content: center; }
+.pf-pad button { height: 64px; font-size: 28px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+.pf-pad button.dim { opacity: .4; }
+.pf-pad button:focus, .pf-links button:focus { background: #1e3a8a; outline: 3px solid #60a5fa; }
+.pf-links { display: flex; gap: 16px; justify-content: center; margin-top: 18px; }
+.pf-links button { background: none; border: 1px solid transparent; color: var(--muted); font: inherit; font-size: 17px; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+html.kids .rail button:not(#railLive):not(#railProfile), html.kids #view-live .cats, html.kids #liveSearch, html.kids .find,
+html.kids #liveGroup, html.kids .lt-ch .heart, html.kids .lt-ch .more, html.kids .li-head .heart, html.kids .li-actions,
+html.kids .li-row .icon { display: none !important; }
+.kc-list { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+.kc-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.kc-row:focus-within { background: #1e3a8a; }
+.kc-row .logo, .kc-row img { width: 40px; height: 28px; object-fit: contain; }
+html.kids body[data-view=live] #view-live { grid-template-columns: minmax(0, 1fr); }

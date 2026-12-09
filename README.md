@@ -62,6 +62,14 @@ Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
 3. Kumanda: ok tuşlarıyla gezinin, OK ile seçin; OK'a **basılı tutunca** kanal menüsü açılır.
    Yayında yukarı/aşağı veya CH+/CH− kanal değiştirir, rakamlarla kanal numarası girilir,
    OK ile ses ve altyazı seçilir, Geri ile listeye dönülür.
+4. **Profiller:** TV uygulaması açılırken iki profil sorar:
+   - **MİMİ**: PIN ile korunur, her şey açıktır. İlk PIN **9999**'dur; ilk girişte yeni PIN belirlemek zorunludur.
+     PIN unutulursa PIN ekranındaki **"PIN'imi unuttum"** ile ekrana gelen çarpma-çıkarma işlemi çözülerek yeni PIN belirlenir.
+   - **ÇOCUK**: yalnızca çocuk kanalları görünür; menü, kategoriler, filmler ve ayarlar kapalıdır.
+     Listedeki Türkiye çocuk kanalları (TRT Çocuk, Minika, Planet Çocuk, TR Cartoon Network…) kendiliğinden seçilir.
+     Kanalları değiştirmek için MİMİ'de **Ayarlar → Profiller → Kanalları seç**; ya da bilgisayarda aynı yerden seçip
+     **📺 TV'ye gönder** ile aktarın.
+   - Program 2 dakikadan uzun süre arka planda kalırsa (Ev tuşu, TV bekleme) profil yeniden sorulur.
 
 Yayınlar Android'in kendi oynatıcısıyla (donanım çözücüsü) oynatılır. Uygulama yeni sürümleri
 kendiliğinden bulur ve "Şimdi yükle" ile günceller. Ekran boş kalırsa Play Store'dan
@@ -137,6 +145,7 @@ js/sources.js     M3U ve Xtream Codes
 js/epg.js         TV rehberi (XMLTV) okuyucu
 js/player.js      Oynatıcı ve kayıt
 js/live.js        Canlı TV kanal listesi
+js/profiles.js    TV profilleri (MİMİ / ÇOCUK) ve PIN
 js/guide.js       Rehber ızgarası
 js/vod.js         Filmler ve diziler
 js/sports.js      Spor merkezi

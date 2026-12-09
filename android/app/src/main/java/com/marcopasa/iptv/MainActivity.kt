@@ -3,6 +3,7 @@ package com.marcopasa.iptv
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -22,7 +23,14 @@ import org.json.JSONObject
 
 /** Ana ekran: masaüstündeki arayüzün aynısı (WebView), TV kumandasıyla kullanılacak şekilde. */
 class MainActivity : Activity() {
-    companion object { private var renderCrashes = 0 }
+    companion object {
+        private var renderCrashes = 0
+        // Program arka plana atılıp (Ev tuşu, TV bekleme) 2 dakikadan uzun süre sonra dönülürse profil seçimi yeniden istenir
+        private var started = 0
+        private var bgAt = 0L
+        private var hooked = false
+        private var relock = false
+    }
     private lateinit var web: WebView
     private lateinit var server: LocalServer
     private lateinit var updater: Updater
@@ -32,6 +40,20 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!hooked) {
+            hooked = true
+            application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityStarted(a: Activity) {
+                    if (started++ == 0 && bgAt > 0 && System.currentTimeMillis() - bgAt > 120_000) relock = true
+                }
+                override fun onActivityStopped(a: Activity) { if (--started <= 0) { started = 0; bgAt = System.currentTimeMillis() } }
+                override fun onActivityCreated(a: Activity, b: Bundle?) {}
+                override fun onActivityResumed(a: Activity) {}
+                override fun onActivityPaused(a: Activity) {}
+                override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
+                override fun onActivityDestroyed(a: Activity) {}
+            })
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         server = LocalServer(assets, BuildConfig.VERSION_NAME) { json -> importBackup(json) }
         val port = server.start(38517)
@@ -139,7 +161,11 @@ class MainActivity : Activity() {
         return super.dispatchKeyEvent(e)
     }
 
-    override fun onResume() { super.onResume(); updater.onResume() }
+    override fun onResume() {
+        super.onResume()
+        updater.onResume()
+        if (relock) { relock = false; web.evaluateJavascript("window.App && App.tv && App.tv.relock && App.tv.relock()", null) }
+    }
 
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)

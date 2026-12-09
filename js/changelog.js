@@ -1,6 +1,14 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.3.0', [
+    'TV uygulamasına profiller geldi: açılışta MİMİ ve ÇOCUK seçilir',
+    'MİMİ profili PIN ile korunur. İlk PIN 9999; ilk girişte kendi PIN\'inizi belirlemeniz istenir',
+    'PIN unutulursa PIN ekranındaki "PIN\'imi unuttum" ile çarpma-çıkarma işlemi çözülerek yeni PIN belirlenir',
+    'ÇOCUK profilinde yalnızca çocuk kanalları görünür; menü, kategoriler, filmler, ayarlar ve kanal menüsü kapalıdır',
+    'Listenizdeki Türkiye çocuk kanalları kendiliğinden bulunur. Ayarlar → Profiller → Kanalları seç ile değiştirilebilir (bilgisayarda seçip TV\'ye de gönderebilirsiniz)',
+    'Üst üste 5 yanlış PIN girilirse 30 saniye beklenir; program uzun süre arka planda kalınca profil yeniden sorulur',
+  ]],
   ['2.2.3', [
     'TV uygulaması çok daha akıcı: kumandayla gezinirken her tuş yaklaşık 3 kat daha hızlı tepki veriyor',
     'Rehber (yayın akışı) yüklenirken program artık donmuyor; büyük rehberler arka planda okunuyor',

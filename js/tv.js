@@ -56,12 +56,14 @@
   };
 
   /* ---------- Kumanda ile gezinme ---------- */
+  T.start = () => start();
   // Seçilebilen öğeler. Kanal listesindeki program kutularına kanal adından sağa basarak geçilir.
   const SEL = 'button, a[href], input, select, textarea, summary, [tabindex], .lt-ch, .card, .f-row, .sch, .theme';
   const FOCUSABLE = 'button, a[href], input, select, textarea, summary, [tabindex]';
   const list = $('#liveList');
   list.removeAttribute('tabindex'); // TV'de listenin kendisi değil satırları seçilir
-  const scope = () => ($('#modal').open ? $('#modal') : document.querySelector('.ctx:not([hidden])') || document.body);
+  const pf = () => App.profile && App.profile.open && App.profile.open() && $('#profiles');
+  const scope = () => pf() || ($('#modal').open ? $('#modal') : document.querySelector('.ctx:not([hidden])') || document.body);
   const skip = (e) => e.disabled || e.matches('.lt-ch button, .lt-prog') || e.getAttribute('tabindex') === '-2';
   const inView = (c) => c.width >= 2 && c.height >= 2 && c.bottom > 0 && c.right > 0 && c.top < innerHeight && c.left < innerWidth;
   /** Öğe gerçekten görünüyor mu (ör. sabit bir başlığın altında kalmamış mı)? Birkaç noktaya bakar. */
@@ -133,6 +135,7 @@
     if (r) focus(r.querySelector('.lt-ch'));
   }
   function start() {
+    if (pf()) { const b = pf().querySelector('button'); return b ? focus(b) : false; }
     const order = ['#modal[open] button:not(.m-close), #modal[open] input', '.ctx:not([hidden]) button', `#view-${App.view.current} .lt-row.active .lt-ch`, `#view-${App.view.current} .lt-ch`, `#view-${App.view.current} .card`, `#view-${App.view.current} button`, '.rail button'];
     for (const s of order) for (const e of document.querySelectorAll(s)) if (usable(e)) return focus(e);
     return false;
@@ -272,6 +275,7 @@
 
   /** Kumandadaki Geri tuşu. Yapılacak bir şey yoksa false döner (uygulama çıkışı sorar). */
   T.back = () => {
+    if (pf()) return App.profile.back();
     if ($('#modal').open) { App.modal.close(); setTimeout(start, 30); return true; }
     const ctx = document.querySelector('.ctx:not([hidden])');
     if (ctx) { ctx.hidden = true; start(); return true; }
@@ -320,7 +324,7 @@
     try {
       const j = JSON.parse(json);
       if (j.app !== 'iptv-player') throw new Error('Bu bir yedek değil');
-      for (const [k, v] of Object.entries(j.prefs || {})) if (k.startsWith('iptv.') && !['iptv.seenVersion', 'iptv.view'].includes(k)) localStorage.setItem(k, v);
+      for (const [k, v] of Object.entries(j.prefs || {})) if (k.startsWith('iptv.') && !['iptv.seenVersion', 'iptv.view', 'iptv.profilePin', 'iptv.profile'].includes(k)) localStorage.setItem(k, v);
       await App.db.put('kv', j.lists || [], 'lists');
       if (App.modal) App.modal.close();
       App.toast(`Bilgisayardan ${(j.lists || []).length} liste aktarıldı, açılıyor…`, { timeout: 0 });

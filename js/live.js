@@ -92,11 +92,12 @@
 
     /* ---------- Kanal listesi ve rehber ---------- */
     filter() {
-      const q = App.norm(search.value), g = this.group;
-      let src = App.sources.data.live;
+      const kids = App.profile && App.profile.kids; // çocuk profili: yalnızca seçilen çocuk kanalları
+      const q = kids ? '' : App.norm(search.value), g = kids ? ALL : this.group;
+      let src = kids ? App.profile.list() : App.sources.data.live;
       if (g === HIST) src = App.prefs.get('history', []).map((u) => this.byUrl(u)).filter(Boolean);
       const folder = g.startsWith('folder:') && new Set(App.manage.folderItems(g.slice(7)));
-      this.items = src.filter((c) => App.lock.visible(c) && (folder || App.manage.visible(c)) &&
+      this.items = kids ? src.slice() : src.filter((c) => App.lock.visible(c) && (folder || App.manage.visible(c)) &&
         (g === ALL || g === HIST || (folder ? folder.has(c) : g === FAV ? App.favs.has(c) : c.group === g)) &&
         (!q || App.norm(c.name).includes(q)));
       hasEpg = this.items.some((c) => App.epg.progs(c).length);
@@ -114,7 +115,8 @@
       nowLine.hidden = !hasEpg;
       nowLine.style.height = this.items.length * ROW + 'px';
       this.placeNow();
-      $('#liveCount').textContent = g === FAV && !this.items.length && !q
+      $('#liveCount').textContent = kids ? (this.items.length ? `${this.items.length} çocuk kanalı` : 'Çocuk profilinde kanal yok. MİMİ profilinde Ayarlar → Profiller → Kanalları seç.')
+        : g === FAV && !this.items.length && !q
         ? 'Henüz favori kanalınız yok. Kanal satırındaki ♡ ile ekleyin.'
         : App.sources.data.live.length
         ? `${this.items.length} kanal` : 'Henüz kanal yok. Ayarlar → Çalma listeleri bölümünden ekleyin.';

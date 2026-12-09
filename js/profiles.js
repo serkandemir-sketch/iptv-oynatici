@@ -1,0 +1,302 @@
+/* Profiller (TV): açılışta MİMİ (PIN korumalı, her şey açık) veya ÇOCUK (yalnızca seçilen çocuk kanalları).
+ * Çocuk kanalları kendiliğinden önerilir; bilgisayarda veya TV'de (MİMİ'de) elle de seçilebilir. MIT Lisansı. */
+'use strict';
+(() => {
+  const { $, el } = App;
+  const TV = !!(App.tv && App.tv.on);
+  const DEFAULT_PIN = '9999';
+  const hash = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('iptv-profil:' + s)))]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  /* ---------- Türkiye çocuk kanallarını bulma ---------- */
+  // Adlar App.norm ile küçük harfe çevrilip Türkçe işaretlerinden arındırılmış hâlde karşılaştırılır (çocuk → cocuk).
+  const TR_KIDS = /cocuk|minika|yumurcak|minimini|cizgi ?film/;
+  const INTL_KIDS = /cartoon|boomerang|disney|\bnick(elodeon|toons| ?jr)?\b|baby ?tv|duck ?tv|da ?vinci|tiny ?pop|pop ?kids|jim ?jam|cbeebies|\bkids?\b|kidz|junior|toon/;
+  const KIDS_GROUP = /cocuk|cizgi|\bkids?\b|children|cartoon|animasyon|cocuklar/;
+  const TR = /(^|[^a-z0-9])(tr|tur|turk|turkiye|turkey|turkish|turkce)([^a-z0-9]|$)/;
+  const FOREIGN = /^\W*(uk|us|usa|de|ger|fr|ar|arab|nl|it|es|pl|ru|ro|gr|al|bg|rs|hr|ba|mk|pt|br|in|pk|se|no|dk|fi|be|ch|at|hu|cz|sk|ir|az|kur|ku|ex-?yu|latino|mx|ca|au|ie|il|ae|sa|afr|nordic|balkan)\b\s*[:|\]\-)]/;
+  const ADULT = /(\+18|18\+|xxx|adult|yetiskin|porn|erotic)/;
+
+  function isKids(c) {
+    const n = App.norm(c.name), g = App.norm(c.group);
+    if (ADULT.test(n) || ADULT.test(g)) return false;
+    if (FOREIGN.test(n) || (FOREIGN.test(g) && !TR.test(n))) return false;
+    const tr = TR.test(n) || TR.test(g);
+    if (TR_KIDS.test(n)) return true; // TRT Çocuk, Minika, Planet Çocuk, Yumurcak…
+    if (INTL_KIDS.test(n) && tr) return true; // TR Cartoon Network, TR Disney Junior…
+    return KIDS_GROUP.test(g) && (tr || TR_KIDS.test(g)); // "TR | ÇOCUK" gibi kategoriler
+  }
+
+  let cache = null;
+  const P = (App.profile = {
+    kids: TV, // TV'de profil seçilene kadar güvenli tarafta kal
+    current: null,
+    /** Kendiliğinden önerilen çocuk kanalları. */
+    suggested() { return App.sources.data.live.filter(isKids); },
+    /** Çocuk profilinde görünen kanallar (elle seçilmişse onlar, yoksa öneriler). */
+    list() {
+      const live = App.sources.data.live, v = App.prefs.v;
+      if (cache && cache.live === live && cache.v === v) return cache.items;
+      const keys = App.prefs.get('kidsChannels', null);
+      let items;
+      if (Array.isArray(keys)) { const s = new Set(keys); items = live.filter((c) => s.has(App.favs.key(c))); }
+      else items = live.filter(isKids);
+      cache = { live, v, items };
+      return items;
+    },
+    get manual() { return Array.isArray(App.prefs.get('kidsChannels', null)); },
+  });
+
+  /* ---------- Kanal seçme penceresi (bilgisayarda ve TV'de MİMİ profilinde) ---------- */
+  P.pick = () => {
+    const all = App.sources.data.live;
+    if (!all.length) return App.toast('Önce bir çalma listesi ekleyin.');
+    const key = (c) => App.favs.key(c);
+    const sel = new Set(P.list().map(key));
+    const SELECTED = '✔ Seçilenler', SUGGEST = '★ Önerilenler', ALL = 'Tüm kanallar';
+    const groups = [...new Set(all.map((c) => c.group || ''))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'tr'));
+    const gsel = el('select', {}, ...[SELECTED, SUGGEST, ALL, ...groups].map((g) => new Option(g, g)));
+    const q = el('input', { type: 'search', placeholder: '🔎 Kanal ara (ör. TRT Çocuk, Minika, Cartoon)', style: 'flex:1;min-width:180px' });
+    const count = el('b', {});
+    const box = el('div', { class: 'kc-list' });
+    const MAX = 150;
+    const draw = () => {
+      count.textContent = `${sel.size} kanal seçili`;
+      const g = gsel.value, s = App.norm(q.value);
+      let src = g === SELECTED ? all.filter((c) => sel.has(key(c))) : g === SUGGEST ? P.suggested() : g === ALL ? all : all.filter((c) => c.group === g);
+      if (s) src = src.filter((c) => App.norm(c.name).includes(s));
+      const rows = src.slice(0, MAX).map((c) => {
+        const k = key(c);
+        const cb = el('input', { type: 'checkbox', checked: sel.has(k) });
+        cb.onchange = () => { cb.checked ? sel.add(k) : sel.delete(k); count.textContent = `${sel.size} kanal seçili`; };
+        return el('label', { class: 'kc-row' }, cb, App.logo(c.logo, c.name), el('div', { class: 'row-text' }, el('b', {}, c.name), el('small', {}, c.group || '')));
+      });
+      if (!src.length) rows.push(el('p', { class: 'muted small' }, g === SELECTED ? 'Henüz kanal seçilmedi. Üstten "Önerilenler"i ya da bir kategoriyi seçin.' : 'Kanal bulunamadı.'));
+      if (src.length > MAX) rows.push(el('p', { class: 'muted small' }, `İlk ${MAX} kanal gösteriliyor (toplam ${src.length}). Aramayla daraltın.`));
+      box.replaceChildren(...rows);
+    };
+    gsel.onchange = draw;
+    q.addEventListener('input', App.debounce(draw, 200));
+    App.modal.open(el('h2', {}, '🧸 Çocuk profilindeki kanallar'),
+      el('p', { class: 'small' }, 'Çocuk profilinde yalnızca burada işaretli kanallar görünür. "Önerilenler", listenizde Türkiye çocuk kanalı olarak bulunanlardır.'),
+      el('div', { class: 'm-actions' }, count,
+        el('button', { class: 'btn', onclick: () => { for (const c of P.suggested()) sel.add(key(c)); draw(); } }, '★ Önerilenlerin hepsini ekle'),
+        el('button', { class: 'btn', onclick: () => { sel.clear(); draw(); } }, 'Hepsini kaldır')),
+      el('div', { class: 'm-actions' }, gsel, q),
+      box,
+      el('div', { class: 'm-actions' },
+        el('button', { class: 'btn primary', onclick: () => {
+          App.prefs.set('kidsChannels', [...sel]);
+          App.modal.close(); App.emit('profile');
+          App.toast(TV ? `Çocuk profili: ${sel.size} kanal kaydedildi.` : `Çocuk profili: ${sel.size} kanal kaydedildi. TV'ye aktarmak için Yedekleme → 📺 TV'ye gönder.`);
+        } }, 'Kaydet'),
+        el('button', { class: 'btn', onclick: () => App.modal.close() }, 'Vazgeç')));
+    if (!sel.size) gsel.value = SUGGEST;
+    draw();
+  };
+
+  /** Ayarlar sayfasındaki bölüm. */
+  P.panel = () => {
+    const n = P.list().length;
+    return el('div', { class: 'panel' }, el('h2', {}, '👤 Profiller (TV)'),
+      el('p', { class: 'small' }, 'TV uygulaması açılırken iki profil sorar: MİMİ (PIN ile korunur, her şey açık) ve ÇOCUK (yalnızca seçilen çocuk kanalları).'),
+      el('div', { class: 'line' },
+        el('div', { class: 'row-text' }, el('b', {}, `🧸 Çocuk kanalları: ${n}`),
+          el('small', {}, P.manual ? 'Elle seçildi.' : 'Listenizdeki Türkiye çocuk kanalları kendiliğinden seçildi.')),
+        el('button', { class: 'btn primary', onclick: P.pick }, 'Kanalları seç')),
+      TV && el('div', { class: 'm-actions' },
+        el('button', { class: 'btn', onclick: () => P.show('verify') }, '🔑 MİMİ PIN\'ini değiştir'),
+        el('button', { class: 'btn', onclick: () => P.show('pick') }, '👤 Profil değiştir')),
+      !TV && el('p', { class: 'muted small' }, 'Seçimden sonra Yedekleme → 📺 TV\'ye gönder ile TV\'ye aktarın. TV\'deki MİMİ PIN\'i değişmez.'));
+  };
+
+  if (!TV) return;
+
+  /* ---------- TV: profil seçme ekranı ve PIN ---------- */
+  document.documentElement.classList.add('kids');
+  const ov = el('div', { id: 'profiles', class: 'pf' });
+  document.body.append(ov);
+
+  let mode = 'pick', buf = '', first = '', msg = '', note = '', fails = 0, waitUntil = 0, math = null, after = null;
+  let pendingUpdate = null;
+
+  const newMath = () => {
+    const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    const a = r(23, 97), b = r(123, 987), c = r(101, 999);
+    math = { q: `${a} × ${b} − ${c}`, a: String(a * b - c) };
+  };
+  const pinOk = async (p) => {
+    const h = App.prefs.get('profilePin', '');
+    return h ? (await hash(p)) === h : p === DEFAULT_PIN;
+  };
+  const isDefault = () => !App.prefs.get('profilePin', '');
+
+  const TITLES = {
+    enter: ['🔒 MİMİ', 'PIN\'i girin'],
+    verify: ['🔑 PIN değiştir', 'Önce şu anki PIN\'i girin'],
+    new: ['🔑 Yeni PIN', '4 haneli yeni bir PIN girin'],
+    confirm: ['🔑 Yeni PIN', 'Yeni PIN\'i tekrar girin'],
+    math: ['🧮 PIN\'i unuttum', 'Yeni PIN belirlemek için bu işlemi çözün'],
+  };
+
+  function render() {
+    const prev = document.activeElement && ov.contains(document.activeElement) ? document.activeElement.dataset.k || document.activeElement.dataset.p : null;
+    if (mode === 'pick') {
+      const tile = (p, icon, name, sub) => el('button', { class: 'pf-tile', 'data-p': p }, el('span', { class: 'pf-ico' }, icon), el('b', {}, name), el('small', {}, sub));
+      ov.replaceChildren(el('div', { class: 'pf-box' },
+        el('h1', {}, 'Kim izliyor?'),
+        el('div', { class: 'pf-tiles' },
+          tile('mimi', '👨‍👩‍👧', 'MİMİ', '🔒 PIN ile'),
+          tile('kids', '🧸', 'ÇOCUK', 'Çocuk kanalları'))));
+    } else {
+      const [t, sub] = TITLES[mode];
+      const len = mode === 'math' ? 0 : 4;
+      const dots = mode === 'math'
+        ? el('div', { class: 'pf-ans' }, buf || ' ')
+        : el('div', { class: 'pf-dots' }, ...[0, 1, 2, 3].map((i) => el('i', { class: i < buf.length ? 'on' : '' })));
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'];
+      ov.replaceChildren(el('div', { class: 'pf-box' },
+        el('h1', {}, t), el('p', { class: 'pf-sub' }, sub),
+        note && el('p', { class: 'pf-note' }, note),
+        mode === 'math' && el('div', { class: 'pf-math' }, math.q + ' = ?'),
+        dots,
+        el('p', { class: 'pf-msg' }, msg),
+        el('div', { class: 'pf-pad' }, ...keys.map((k) => el('button', { 'data-k': k, class: k === '✓' && (len ? buf.length < len : !buf) ? 'dim' : '' }, k))),
+        el('div', { class: 'pf-links' },
+          mode === 'enter' && el('button', { 'data-k': 'forgot' }, 'PIN\'imi unuttum'),
+          el('button', { 'data-k': 'back' }, after ? 'Vazgeç' : '‹ Profillere dön'))));
+    }
+    const want = (prev && ov.querySelector(`[data-k="${prev}"], [data-p="${prev}"]`))
+      || (mode === 'pick' ? ov.querySelector(`[data-p="${App.prefs.get('profile', 'kids')}"]`) : ov.querySelector('[data-k="5"]'));
+    if (want) want.focus({ preventScroll: true });
+  }
+
+  const go = (m, m2 = '') => { mode = m; buf = ''; msg = m2; if (m !== 'new' && m !== 'confirm') note = ''; render(); };
+
+  async function submit() {
+    if (Date.now() < waitUntil) { msg = `Çok fazla yanlış deneme. ${Math.ceil((waitUntil - Date.now()) / 1000)} sn bekleyin.`; buf = ''; return render(); }
+    const v = buf; buf = '';
+    if (mode === 'enter' || mode === 'verify') {
+      if (await pinOk(v)) {
+        fails = 0;
+        if (mode === 'enter' && !isDefault()) return enter('mimi');
+        note = mode === 'enter' ? 'İlk giriş: güvenliğiniz için 9999 yerine kendi PIN\'inizi belirleyin.' : '';
+        return go('new');
+      }
+      if (++fails >= 5) { fails = 0; waitUntil = Date.now() + 30e3; return go(mode, 'Çok fazla yanlış deneme. 30 sn bekleyin.'); }
+      return go(mode, 'PIN yanlış, tekrar deneyin.');
+    }
+    if (mode === 'math') {
+      if (v === math.a) { note = 'Doğru! Şimdi yeni PIN\'inizi belirleyin.'; return go('new'); }
+      newMath();
+      return go('math', 'Yanlış cevap. Yeni bir işlem geldi.');
+    }
+    if (mode === 'new') {
+      if (v === DEFAULT_PIN) return go('new', '9999 dışında bir PIN seçin.');
+      first = v; return go('confirm');
+    }
+    if (mode === 'confirm') {
+      if (v !== first) return go('new', 'İki PIN aynı değil. Baştan girin.');
+      App.prefs.set('profilePin', await hash(v));
+      note = ''; App.toast('Yeni PIN kaydedildi.');
+      return enter('mimi');
+    }
+  }
+
+  function press(k) {
+    if (mode === 'pick') return;
+    const len = mode === 'math' ? 6 : 4;
+    if (k === 'back') { if (after) return close(); return go('pick'); }
+    if (k === 'forgot') { newMath(); return go('math'); }
+    if (k === '⌫') { buf = buf.slice(0, -1); msg = ''; return render(); }
+    if (k === '✓') { if (mode === 'math' ? buf : buf.length === 4) submit(); return; }
+    if (/^\d$/.test(k) && buf.length < len) {
+      buf += k; msg = '';
+      if (mode !== 'math' && buf.length === 4) { render(); return setTimeout(submit, 120); }
+      render();
+    }
+  }
+
+  function close() {
+    ov.hidden = true; after = null;
+    setTimeout(() => App.tv.start && App.tv.start(), 30);
+  }
+  function apply() {
+    document.documentElement.classList.toggle('kids', P.kids);
+    if (P.kids && App.view.current !== 'live') App.view.show('live');
+    App.emit('profile');
+  }
+  function enter(p) {
+    P.current = p; P.kids = p === 'kids';
+    App.prefs.set('profile', p);
+    apply(); close();
+    if (!P.kids && pendingUpdate) { const u = pendingUpdate; pendingUpdate = null; setTimeout(() => upd(u), 800); }
+    if (P.kids && !P.list().length && App.sources.data.live.length)
+      App.toast('Çocuk profilinde henüz kanal yok. MİMİ profilinde Ayarlar → Profiller → Kanalları seç.', { timeout: 10000 });
+  }
+
+  /** Profil ekranını açar. m: 'pick' (profil seç) veya 'verify' (MİMİ'deyken PIN değiştir). */
+  P.show = (m = 'pick') => {
+    if (App.modal) App.modal.close();
+    const ctx = document.querySelector('.ctx:not([hidden])'); if (ctx) ctx.hidden = true;
+    after = m === 'verify' ? 'settings' : null;
+    note = ''; ov.hidden = false; go(m);
+  };
+  P.open = () => !ov.hidden;
+  /** Kumandadaki Geri tuşu profil ekranındayken. false: uygulamadan çıkış sorulsun. */
+  P.back = () => {
+    if (mode === 'pick') return false;
+    press('back'); return true;
+  };
+  // Program uzun süre arka planda kaldıktan sonra MİMİ'den çıkılır (Android tarafı çağırır)
+  App.tv.relock = () => { if (P.current === 'mimi' && ov.hidden) { P.kids = true; P.current = null; apply(); P.show('pick'); } };
+
+  ov.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.p === 'kids') return enter('kids');
+    if (t.dataset.p === 'mimi') { fails = 0; return go('enter'); }
+    if (t.dataset.k) press(t.dataset.k);
+  });
+  // Kumandanın rakam tuşları PIN'e yazılır (arkadaki kanal listesine gitmez)
+  window.addEventListener('keydown', (e) => {
+    if (ov.hidden) return;
+    if (/^\d$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); press(e.key); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopImmediatePropagation(); press('⌫'); }
+    else if (!/^Arrow|^Enter$/.test(e.key)) e.stopImmediatePropagation();
+  }, true);
+
+  /* ---------- Çocuk profilinde kısıtlamalar ---------- */
+  // Başka sayfalara (filmler, ayarlar…) geçilmez
+  const show = App.view.show;
+  App.view.show = function (name) { return show.call(this, P.kids && name !== 'live' ? 'live' : name); };
+  // Basılı tutunca / sağ tıkla açılan kanal menüsü yok
+  window.addEventListener('contextmenu', (e) => { if (P.kids || !ov.hidden) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  // Program kutusuna basınca hatırlatıcı/arşiv yerine kanal açılır
+  $('#liveList').addEventListener('click', (e) => {
+    if (!P.kids || !e.target.closest('.lt-prog, .lt-ch button')) return;
+    e.stopImmediatePropagation();
+    const row = e.target.closest('.lt-row'), c = row && App.live.items[+row.dataset.i];
+    if (c) App.player.play(c);
+  }, true);
+  // Güncelleme bildirimi çocuk profilinde gösterilmez, MİMİ'ye girilince gösterilir
+  const upd = App.tv.onUpdate;
+  App.tv.onUpdate = (u) => { if (P.kids && u.status === 'available') { pendingUpdate = u; return; } upd(u); };
+
+  // Kenar menüsünde profil değiştirme düğmesi (app.js düğmelere tıklama işlevini bağladıktan sonra eklenir)
+  setTimeout(() => {
+    const b = el('button', { id: 'railProfile', title: 'Profil değiştir' }, el('span', {}, '👤'), 'Profil');
+    b.onclick = () => P.show('pick');
+    const s = document.querySelector('.rail [data-view=settings]');
+    s ? s.after(b) : $('#rail').append(b);
+  }, 0);
+
+  App.on('profile', () => { if (!App.live) return; App.live.refreshGroups(); App.live.filter(); App.live.syncRail(); App.live.drawInfo(); });
+
+  // Hiç liste yoksa (ilk kurulum) profil sorulmaz: bilgisayardan aktarma ekranı açılır
+  render();
+  App.db.get('kv', 'lists').then((l) => {
+    if (l && l.length) return;
+    P.kids = false; P.current = 'mimi'; ov.hidden = true;
+    document.documentElement.classList.remove('kids');
+  }).catch(() => {});
+})();
