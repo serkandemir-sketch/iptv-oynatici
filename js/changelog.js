@@ -1,6 +1,12 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.5.0', [
+    'Tekrarlayan kayıt: rehberde programa tıklayıp "🔁 Tekrarlayan kayıt" ile bir dizinin her yayını, her gün, hafta içi her gün veya her hafta aynı saatte kendiliğinden kaydedilir',
+    'Tekrarlayan kayıtlar Rehber → Hatırlatıcılar listesinde görünür; tek bir yayın veya kuralın tamamı kaldırılabilir',
+    'Görüntü oranı: Otomatik, Ekranı doldur, Uzat, 16:9 ve 4:3. Bilgisayarda oynatıcıdaki ▭ düğmesi veya Z tuşu',
+    'TV\'de görüntü oranı: oynatırken OK\'a basılı tutun (ya da kumandadaki Seçenekler/yeşil tuş). Seçim hatırlanır',
+  ]],
   ['2.4.1', [
     'TV: yazma kutusunda OK\'a basınca programın kendi ekran klavyesi açılır; kumandanın ok tuşları ve OK ile (ya da rakam tuşlarıyla) yazılır',
     'Ekran klavyesi Türkçe harfli (ğ, ü, ş, ı, ö, ç); büyük harf, simgeler, Sil, Temizle ve Tamam düğmeleri var. Geri tuşu klavyeyi kapatır',

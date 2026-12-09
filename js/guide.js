@@ -69,7 +69,7 @@
     jumpNow() { scroll.scrollLeft = x(Date.now()) - CHW - HW / 2; },
     show(ch, p) {
       const now = Date.now(), live = p.s <= now && p.e > now, future = p.s > now;
-      const r = App.reminders.has(ch, p);
+      const r = App.reminders.has(ch, p), rule = App.reminders.ruleFor(ch, p);
       App.modal.open(
         el('h2', {}, p.t),
         el('p', { class: 'muted' }, `${ch.name} · ${App.fmtDay(p.s)} ${App.fmtTime(p.s)} – ${App.fmtTime(p.e)}` + (p.c ? ` · ${p.c}` : '')),
@@ -82,7 +82,24 @@
           future && !r && el('button', { class: 'btn primary', onclick: () => { App.reminders.add(ch, p, 'remind'); App.modal.close(); } }, '🔔 Hatırlat'),
           future && !r && el('button', { class: 'btn', onclick: () => { App.reminders.add(ch, p, 'record'); App.modal.close(); } }, '⏺ Zamanlı kaydet'),
           r && el('button', { class: 'btn danger', onclick: () => { App.reminders.remove(ch, p); App.modal.close(); } },
-            r === 'record' ? 'Zamanlı kaydı iptal et' : 'Hatırlatıcıyı kaldır')));
+            r === 'record' ? (App.reminders.find(ch, p).rule ? 'Bu yayını kaydetme' : 'Zamanlı kaydı iptal et') : 'Hatırlatıcıyı kaldır'),
+          (live || future) && !App.tv.on && (rule
+            ? el('button', { class: 'btn danger', onclick: () => { App.reminders.removeRule(rule.id); App.modal.close(); App.toast('Tekrarlayan kayıt kaldırıldı.'); } }, '🔁 Tekrarlayan kaydı kaldır')
+            : el('button', { class: 'btn', onclick: () => G.repeat(ch, p) }, '🔁 Tekrarlayan kayıt'))),
+        rule && el('p', { class: 'muted small' }, `🔁 Tekrarlayan kayıt açık: ${App.reminders.MODES[rule.mode].toLocaleLowerCase('tr')}.`));
+    },
+    /** Tekrarlayan kayıt türünü sorar. */
+    repeat(ch, p) {
+      const d = new Date(p.s), day = d.toLocaleDateString('tr-TR', { weekday: 'long' }), t = App.fmtTime(p.s);
+      const opt = (mode, label, sub) => el('button', { class: 'line pick', onclick: () => { App.modal.close(); App.reminders.addRule(ch, p, mode); } },
+        el('div', { class: 'row-text' }, el('b', {}, label), el('small', {}, sub)));
+      App.modal.open(el('h2', {}, '🔁 Tekrarlayan kayıt'),
+        el('p', { class: 'muted' }, `${p.t} · ${ch.name}`),
+        opt('series', 'Bu programın her yayını', 'Rehberde bu kanalda "' + p.t + '" adıyla görünen her yayın kaydedilir (saati değişse de).'),
+        opt('daily', `Her gün ${t}`, `Her gün ${t}–${App.fmtTime(p.e)} arası kaydedilir.`),
+        opt('weekdays', `Hafta içi her gün ${t}`, 'Pazartesi–Cuma, aynı saatte.'),
+        opt('weekly', `Her ${day} ${t}`, 'Her hafta aynı gün ve saatte.'),
+        el('p', { class: 'muted small' }, 'Kayıtların yapılması için bilgisayarda MimiTV açık kalmalıdır. Kayıtlar İndirilenler bölümüne düşer.'));
     },
     refreshGroups() {
       const prev = group.value || App.prefs.get('guideGroup', ALL);

@@ -31,7 +31,7 @@
     const now = (c) => { try { const { cur } = App.epg.nowNext(c); return (cur && cur.t) || ''; } catch { return ''; } };
     T.cur = item;
     A.play(JSON.stringify({
-      kind: item.kind === 'live' ? 'live' : 'vod', index, ua: ua(),
+      kind: item.kind === 'live' ? 'live' : 'vod', index, ua: ua(), aspect: App.prefs.get('aspect', 'auto'),
       startMs: item.kind === 'live' ? 0 : Math.round(App.player.resumeFrom(item) * 1000),
       list: list.map((c, i) => ({ name: c.name, url: c.url, alts: c.alts || [], num: Number(c.num) || i + 1, group: c.group || '', now: item.kind === 'live' ? now(c) : '' })),
     }));
@@ -40,6 +40,7 @@
   /** Oynatıcı kapanınca: son kanalı geçmişe yaz, filmde kalınan yeri kaydet. */
   T.nativeDone = (json) => {
     let r; try { r = JSON.parse(json); } catch { return; }
+    if (r.aspect && r.aspect !== App.prefs.get('aspect', 'auto')) App.prefs.set('aspect', r.aspect); // oynatıcıda değiştirilen görüntü oranı
     if (r.kind === 'live') {
       addHistory(r.url);
       const i = App.live.items ? App.live.items.findIndex((c) => c.url === r.url) : -1;

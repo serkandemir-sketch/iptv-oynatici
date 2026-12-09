@@ -19,6 +19,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.VideoSize
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -26,6 +27,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import org.json.JSONObject
 
@@ -54,6 +56,10 @@ class PlayerActivity : Activity() {
     private var started = false
     private var reconnects = 0
     private var numBuf = ""
+    // Görüntü oranı: OK'a basılı tutunca, MENÜ/SEÇENEKLER veya yeşil tuşla değişir
+    private val aspects = listOf("auto" to "Otomatik", "fill" to "Ekranı doldur", "stretch" to "Uzat", "16:9" to "16:9", "4:3" to "4:3")
+    private var aspect = "auto"
+    private var frame: AspectRatioFrameLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +67,7 @@ class PlayerActivity : Activity() {
         val d = JSONObject(intent.getStringExtra("data") ?: "{}")
         live = d.optString("kind", "live") == "live"
         startMs = d.optLong("startMs", 0)
+        aspect = d.optString("aspect", "auto").takeIf { a -> aspects.any { it.first == a } } ?: "auto"
         idx = d.optInt("index", 0)
         val arr = d.optJSONArray("list")
         val l = ArrayList<Ch>()
@@ -107,8 +114,34 @@ class PlayerActivity : Activity() {
         root.addView(osd, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(32), dp(28), dp(32), 0) })
         root.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(60) })
         setContentView(root)
+        frame = view.findViewById(androidx.media3.ui.R.id.exo_content_frame)
+        applyAspect()
         playChannel(idx, true)
     }
+
+    private fun applyAspect() {
+        view.resizeMode = when (aspect) {
+            "fill" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            "stretch" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+        val forced = when (aspect) { "16:9" -> 16f / 9f; "4:3" -> 4f / 3f; else -> 0f }
+        if (forced > 0f) frame?.setAspectRatio(forced)
+        else if (::player.isInitialized) {
+            val v = player.videoSize
+            if (v.width > 0 && v.height > 0) frame?.setAspectRatio(v.width * v.pixelWidthHeightRatio / v.height)
+        }
+    }
+
+    private fun cycleAspect() {
+        val i = aspects.indexOfFirst { it.first == aspect }
+        val (a, name) = aspects[(i + 1) % aspects.size]
+        aspect = a
+        applyAspect()
+        setStatus("Görüntü: $name")
+        h.removeCallbacks(clearStatus); h.postDelayed(clearStatus, 2000)
+    }
+    private val clearStatus = Runnable { setStatus(null) }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -160,6 +193,8 @@ class PlayerActivity : Activity() {
     private val retry = Runnable { startAttempt() }
 
     private val listener = object : Player.Listener {
+        // Oynatıcı ekranı oranı videoya göre kendisi ayarlar; zorunlu oran (16:9, 4:3) seçiliyse hemen ardından düzelt
+        override fun onVideoSizeChanged(videoSize: VideoSize) { h.post { applyAspect() } }
         override fun onPlaybackStateChanged(state: Int) {
             when (state) {
                 Player.STATE_READY -> {
@@ -209,6 +244,11 @@ class PlayerActivity : Activity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
         val k = e.keyCode
+        if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+            if (e.repeatCount == 1) { cycleAspect(); return true }
+            if (e.repeatCount > 1) return true
+        }
+        if (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_PROG_GREEN || k == KeyEvent.KEYCODE_TV_ZOOM_MODE) { cycleAspect(); return true }
         if (live) {
             when (k) {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_DOWN -> if (!view.isControllerFullyVisible) { zap(-1); return true }
@@ -235,7 +275,7 @@ class PlayerActivity : Activity() {
     private fun finishWithResult() {
         if (done) return
         done = true
-        val r = JSONObject().put("url", list[idx].url).put("kind", if (live) "live" else "vod")
+        val r = JSONObject().put("url", list[idx].url).put("kind", if (live) "live" else "vod").put("aspect", aspect)
         if (!live && ::player.isInitialized) {
             r.put("pos", player.currentPosition / 1000.0)
             val dur = player.duration

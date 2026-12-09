@@ -14,7 +14,8 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 |---|---|
 | **Sınırsız çalma listesi** | M3U adresi, M3U dosyası ve Xtream Codes (kullanıcı adı/şifre) desteği. Listeler arasında tek tıkla geçiş. |
 | **Tam TV rehberi** | XMLTV (`.xml` / `.xml.gz`) desteği. Listenin rehber adresi otomatik bulunur. Zaman çizelgeli rehber ızgarası, kanal listesinde "şimdi ne var" bilgisi, program ilerleme çubuğu. |
-| **Canlı TV kaydı** | ⏺ düğmesiyle (veya `R` tuşuyla) izlediğiniz yayını kaydedin. Rehberden **zamanlı kayıt** da ayarlayabilirsiniz. |
+| **Canlı TV kaydı** | ⏺ düğmesiyle (veya `R` tuşuyla) izlediğiniz yayını kaydedin. Rehberden **zamanlı kayıt** ve **tekrarlayan kayıt** (her bölüm, her gün, hafta içi, her hafta) ayarlayabilirsiniz. |
+| **Görüntü oranı** | Otomatik, ekranı doldur, uzat, 16:9, 4:3. Bilgisayarda ▭ düğmesi veya `Z`; TV'de oynatırken OK'a basılı tutun. |
 | **Spor merkezi ve canlı skorlar** | Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, Serie A, Bundesliga, NBA ve diğerleri. Canlı maçlar her dakika yenilenir. Maça tıklayınca rehberde o maçı yayınlayan kanallar aranır. |
 | **Sınırsız film ve dizi** | Afişli film ve dizi bölümleri, kategoriler, arama, sezon/bölüm listesi, **kaldığın yerden devam**, sıradaki bölüme geçiş. |
 | **Film ve dizi indirme** | ⬇ ile indirin, **İndirilenler** bölümünden internetsiz izleyin veya bilgisayarınıza dosya olarak kaydedin. |

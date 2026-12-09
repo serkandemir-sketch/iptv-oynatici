@@ -449,3 +449,5 @@ html.kids body[data-view=live] #view-live { grid-template-columns: minmax(0, 1fr
 
 #railTheme { display: none; }
 html.kids #railTheme { display: flex; }
+button.line.pick { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; text-align: left; cursor: pointer; font: inherit; padding: 10px 8px; border-radius: 8px; }
+button.line.pick:hover, button.line.pick:focus { background: var(--active); }

@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.4.1';
+  const VERSION = '2.5.0';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -101,6 +101,10 @@
         : el('p', { class: 'small' }, '⚠️ Program yerel sunucu olmadan açılmış. Birçok IPTV sunucusu tarayıcıdan doğrudan erişime izin vermez; kayıt ve indirme de etkilenebilir. ',
           'Klasörde ', el('code', {}, 'node server.js'), ' komutunu çalıştırıp ', el('code', {}, 'http://localhost:8080'), ' adresini açın.'),
       el('div', { class: 'form', style: 'margin-top:12px' },
+        el('label', {}, 'Görüntü oranı (oynatıcıda ▭ düğmesi veya Z tuşu; TV\'de oynatırken OK\'a basılı tutun)', (() => {
+          const s = el('select', {}, ...App.aspects.map(([v, n]) => new Option(n, v)));
+          s.value = App.prefs.get('aspect', 'auto'); s.onchange = () => App.player.setAspect(s.value); return s;
+        })()),
         el('label', {}, 'Xtream canlı yayın biçimi', fmt),
         el('label', {}, 'Sunucuya gönderilecek User-Agent', ua)));
   }

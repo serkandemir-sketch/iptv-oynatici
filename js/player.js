@@ -381,6 +381,38 @@
       else await video.requestPictureInPicture();
     } catch { App.toast('Resim içinde resim bu tarayıcıda desteklenmiyor.'); }
   };
+  /* ---------- Görüntü oranı / yakınlaştırma ---------- */
+  // auto: olduğu gibi · fill: ekranı doldur (kenarlar kırpılır) · stretch: uzat · 16:9 ve 4:3: o orana zorla
+  const ASPECTS = [['auto', 'Otomatik'], ['fill', 'Ekranı doldur'], ['stretch', 'Uzat'], ['16:9', '16:9'], ['4:3', '4:3']];
+  App.aspects = ASPECTS;
+  function applyAspect() {
+    const m = App.prefs.get('aspect', 'auto');
+    const forced = m === '16:9' || m === '4:3';
+    video.style.objectFit = m === 'fill' ? 'cover' : m === 'stretch' || forced ? 'fill' : 'contain';
+    video.style.width = video.style.height = video.style.margin = '';
+    if (forced && !document.fullscreenElement) {
+      // Oynatıcı kutusunu istenen oranda küçült, görüntü bu kutuya gerilir
+      const wrap = video.parentElement, W = wrap.clientWidth, H = wrap.clientHeight, t = m === '16:9' ? 16 / 9 : 4 / 3;
+      if (W && H) {
+        const [w, h] = t > W / H ? [W, W / t] : [H * t, H];
+        video.style.width = Math.round(w) + 'px'; video.style.height = Math.round(h) + 'px'; video.style.margin = 'auto';
+      }
+    }
+    const b = $('#btnAspect'); if (b) { b.classList.toggle('on', m !== 'auto'); b.title = 'Görüntü: ' + (ASPECTS.find((x) => x[0] === m) || ASPECTS[0])[1] + ' (Z)'; }
+  }
+  P.setAspect = (m) => { App.prefs.set('aspect', m); applyAspect(); };
+  P.cycleAspect = () => {
+    const i = ASPECTS.findIndex((x) => x[0] === App.prefs.get('aspect', 'auto'));
+    const [m, name] = ASPECTS[(i + 1) % ASPECTS.length];
+    P.setAspect(m); App.toast('Görüntü: ' + name, { timeout: 1800 });
+  };
+  $('#btnAspect').onclick = () => P.cycleAspect();
+  video.addEventListener('loadedmetadata', applyAspect);
+  video.addEventListener('resize', applyAspect);
+  new ResizeObserver(() => applyAspect()).observe(video.parentElement);
+  document.addEventListener('fullscreenchange', applyAspect);
+  applyAspect();
+
   /* ---------- Yayın bilgisi (tanılama) ---------- */
   let diagTimer = 0, ffLog = [];
   const pullFfLog = () => P.engine === 'ffmpeg' && fetch('api/livelog', { cache: 'no-store' }).then((r) => r.json()).then((l) => { ffLog = l; }).catch(() => {});

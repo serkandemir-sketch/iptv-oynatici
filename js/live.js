@@ -324,6 +324,7 @@
       case 'ArrowUp': case 'ChannelUp': case 'PageUp': if (App.view.current !== 'live') return; L.step(-1); break;
       case 'f': case 'F': document.fullscreenElement ? document.exitFullscreen() : v.requestFullscreen && v.requestFullscreen(); break;
       case 'm': case 'M': v.muted = !v.muted; break;
+      case 'z': case 'Z': if (!App.player.item) return; App.player.cycleAspect(); break;
       case ' ': if (!App.player.item) return; v.paused ? v.play() : v.pause(); break;
       case 'r': case 'R': if (App.player.item && App.player.item.kind === 'live') $('#btnRec').click(); break;
       case 'Escape': if (!$('#stage').classList.contains('theater')) return; $('#stage').classList.remove('theater'); break;
