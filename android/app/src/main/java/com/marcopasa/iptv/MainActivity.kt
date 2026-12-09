@@ -13,6 +13,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -135,6 +136,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setOpen(open: Boolean) { server.openImport = open }
         @JavascriptInterface fun checkUpdate() = updater.check(true)
         @JavascriptInterface fun installUpdate() = updater.install()
+        @JavascriptInterface fun showKeyboard() = runOnUiThread {
+            web.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
+        }
         @JavascriptInterface fun exitApp() = runOnUiThread { finish() }
         @JavascriptInterface fun toast(msg: String) = runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
     }

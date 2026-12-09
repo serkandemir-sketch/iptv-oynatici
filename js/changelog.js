@@ -1,6 +1,10 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.3.1', [
+    'TV: kumandayla yazma kutularının üzerine gelince klavye artık kendiliğinden açılmıyor; gezinme yavaşlamıyor',
+    'Yazmak için kutunun üzerindeyken OK\'a basın, klavye o zaman açılır',
+  ]],
   ['2.3.0', [
     'TV uygulamasına profiller geldi: açılışta MİMİ ve ÇOCUK seçilir',
     'MİMİ profili PIN ile korunur. İlk PIN 9999; ilk girişte kendi PIN\'inizi belirlemeniz istenir',

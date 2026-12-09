@@ -121,8 +121,25 @@
   }
   const canScroll = (b, dir) => (dir === 'down' ? b.scrollTop + b.clientHeight < b.scrollHeight - 2 : dir === 'up' ? b.scrollTop > 2
     : dir === 'right' ? b.scrollLeft + b.clientWidth < b.scrollWidth - 2 : b.scrollLeft > 2);
+  // Yazma kutuları: üzerine gelince klavye açılmaz (salt okunur); OK'a basınca yazılabilir olur ve klavye açılır
+  const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file]):not([type=color]), textarea';
+  function quiet(e) {
+    if (!e.matches(TEXT) || e.readOnly) return;
+    e.readOnly = true; e.dataset.tvRo = '1';
+  }
+  function edit(e) {
+    if (e.dataset.tvRo) { e.readOnly = false; delete e.dataset.tvRo; }
+    e.blur(); e.focus();
+    try { const n = (e.value || '').length; e.setSelectionRange(n, n); } catch {}
+    try { A && A.showKeyboard && A.showKeyboard(); } catch {}
+  }
+  document.addEventListener('focusout', (ev) => {
+    const e = ev.target;
+    if (e && e.dataset && e.dataset.tvRo) { e.readOnly = false; delete e.dataset.tvRo; }
+  }, true);
   function focus(e) {
     if (!e) return false;
+    quiet(e);
     if (!e.matches(FOCUSABLE)) e.tabIndex = -1;
     const row = e.closest('#liveList .lt-row');
     if (row && e.matches('.lt-ch')) App.live.ensureVisible(+row.dataset.i);
@@ -241,7 +258,7 @@
   window.addEventListener('keydown', (e) => {
     if (pend && DIRS[e.key] !== pend) flush(); // başka bir tuş: önce bekleyen hareketi uygula (ör. aşağı + OK)
     const a = document.activeElement;
-    const typing = a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea');
+    const typing = a && a.matches(TEXT) && !a.readOnly;
     if (DIRS[e.key]) {
       if (typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         const atEdge = e.key === 'ArrowLeft' ? a.selectionStart === 0 : a.selectionEnd === (a.value || '').length;
@@ -269,7 +286,7 @@
     e.preventDefault();
     if (a.matches('select')) { try { a.showPicker(); } catch { a.focus(); } }
     else if (a.matches('input[type=checkbox], input[type=radio]')) a.click();
-    else if (a.matches('input, textarea')) a.focus();
+    else if (a.matches(TEXT)) { if (a.readOnly && a.dataset.tvRo) edit(a); else a.focus(); }
     else a.click();
   }, true);
 
