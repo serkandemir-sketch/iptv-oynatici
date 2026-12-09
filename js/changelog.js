@@ -1,6 +1,14 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.2.3', [
+    'TV uygulaması çok daha akıcı: kumandayla gezinirken her tuş yaklaşık 3 kat daha hızlı tepki veriyor',
+    'Rehber (yayın akışı) yüklenirken program artık donmuyor; büyük rehberler arka planda okunuyor',
+    'Kanal listesinde aşağı inerken odağın kategori sütununa atlaması giderildi; liste satır satır kayıyor',
+    'Tuşa basılı tutunca hareket, tuş bırakılınca hemen duruyor',
+    'Rehber yenilendiğinde veya liste güncellendiğinde seçili kanal yerinde kalıyor',
+    'Film, dizi ve ayarlar ekranlarında en alta gelince sol menüye atlama giderildi',
+  ]],
   ['2.2.2', [
     'Ayarlar sayfasında Yedekleme bölümünün altında görünen gereksiz "false" yazısı kaldırıldı',
   ]],

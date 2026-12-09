@@ -6,11 +6,21 @@
   const hash = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('iptv-oynatici:' + s)))]
     .map((b) => b.toString(16).padStart(2, '0')).join('');
 
+  // Kilit ayarları: ayarlar değişmedikçe yeniden okunmaz (her kanal/film için sorulur)
+  const conf = App.prefs.memo(() => ({ on: !!App.prefs.get('lockPin', ''), groups: new Set(App.prefs.get('lockGroups', [])),
+    adult: App.prefs.get('lockAdult', true), seen: new Map() }));
+
   const K = (App.lock = {
     unlocked: false,
-    get on() { return !!App.prefs.get('lockPin', ''); },
-    groups() { return new Set(App.prefs.get('lockGroups', [])); },
-    lockedGroup(g) { return this.on && (this.groups().has(g) || (App.prefs.get('lockAdult', true) && ADULT.test(g || ''))); },
+    get on() { return conf().on; },
+    groups() { return new Set(conf().groups); },
+    lockedGroup(g) {
+      const c = conf();
+      if (!c.on) return false;
+      let r = c.seen.get(g);
+      if (r === undefined) { r = c.groups.has(g) || (c.adult && ADULT.test(g || '')); c.seen.set(g, r); }
+      return r;
+    },
     /** Kilit açık değilse kilitli kategorideki içerik gizlenir. */
     visible(item) { return this.unlocked || !this.lockedGroup(item && item.group); },
     async check(pin) { return (await hash(pin)) === App.prefs.get('lockPin', ''); },

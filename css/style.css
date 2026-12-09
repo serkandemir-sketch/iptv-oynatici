@@ -372,6 +372,7 @@ body[data-view=live] .stage:not(.theater) .cu-bar input[type=range] { min-width:
 /* ---------- Android TV ---------- */
 .tv #stage, .tv .rail [data-view=downloads], .tv #btnRec { display: none !important; }
 .tv .live-top { padding-left: 0; }
+.tv .view { scroll-padding: 76px 0 16px; } /* kumandayla seçilen öğe üstteki sabit araç çubuğunun altında kalmasın */
 .tv :focus { outline: 3px solid #60a5fa !important; outline-offset: -3px; }
 .tv .lt-ch:focus, .tv .lt-prog:focus, .tv .card:focus, .tv .f-row:focus { background: #1e3a8a !important; }
 .tv .rail button:focus { background: #1e3a8a; color: #fff; }

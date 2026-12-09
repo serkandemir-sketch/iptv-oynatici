@@ -56,53 +56,58 @@
   };
 
   /* ---------- Kumanda ile gezinme ---------- */
-  const SEL = 'button, a[href], input, select, textarea, summary, [tabindex], .lt-ch, .lt-prog, .card, .f-row, .sch, .theme';
-  const scope = () => {
-    if ($('#modal').open) return $('#modal');
-    const ctx = document.querySelector('.ctx:not([hidden])');
-    return ctx || document.body;
-  };
-  function usable(e) {
-    if (e.disabled || e.closest('[hidden]') || e.getAttribute('tabindex') === '-2') return null;
-    const r = e.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return null;
-    // Ortası başka bir şeyin (ör. sabit kanal sütununun) altında kalmış olabilir: birkaç noktaya bak
+  // Seçilebilen öğeler. Kanal listesindeki program kutularına kanal adından sağa basarak geçilir.
+  const SEL = 'button, a[href], input, select, textarea, summary, [tabindex], .lt-ch, .card, .f-row, .sch, .theme';
+  const FOCUSABLE = 'button, a[href], input, select, textarea, summary, [tabindex]';
+  const list = $('#liveList');
+  list.removeAttribute('tabindex'); // TV'de listenin kendisi değil satırları seçilir
+  const scope = () => ($('#modal').open ? $('#modal') : document.querySelector('.ctx:not([hidden])') || document.body);
+  const skip = (e) => e.disabled || e.matches('.lt-ch button, .lt-prog') || e.getAttribute('tabindex') === '-2';
+  const inView = (c) => c.width >= 2 && c.height >= 2 && c.bottom > 0 && c.right > 0 && c.top < innerHeight && c.left < innerWidth;
+  /** Öğe gerçekten görünüyor mu (ör. sabit bir başlığın altında kalmamış mı)? Birkaç noktaya bakar. */
+  function hit(e, r) {
     const y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
     for (const f of [0.5, 0.85, 0.15]) {
       const x = Math.min(Math.max(r.left + r.width * f, 1), innerWidth - 1);
-      const hit = document.elementFromPoint(x, y);
-      if (hit && (hit === e || e.contains(hit) || hit.contains(e))) return r;
+      const h = document.elementFromPoint(x, y);
+      if (h && (h === e || e.contains(h) || h.contains(e))) return true;
     }
-    return null;
+    return false;
   }
-  function candidates(cur) {
-    const out = [];
-    for (const e of scope().querySelectorAll(SEL)) {
-      if (e === cur || (cur && (cur.contains(e) || e.contains(cur))) || e.matches('.lt-ch button')) continue; // ♥ ve ⋯: OK'a basılı tutunca açılan menüde
-      const r = usable(e); if (r) out.push([e, r]);
-    }
-    return out;
+  function usable(e) {
+    if (!e || !e.isConnected || skip(e) || e.closest('[hidden]')) return false;
+    const r = e.getBoundingClientRect();
+    return inView(r) && hit(e, r);
   }
-  function best(cur, dir) {
+  /**
+   * dir yönündeki en uygun öğe. within verilirse yalnızca o kaydırılabilir kutunun içinde, ekran dışındakiler de
+   * dahil aranır (odaklanınca kutu gerektiği kadar kayar). Pahalı görünürlük denetimi yalnızca en iyi adaylara yapılır.
+   */
+  function best(cur, dir, within) {
     const r = cur.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let win = null, ws = Infinity;
-    for (const [e, c] of candidates(cur)) {
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2, vert = dir === 'up' || dir === 'down';
+    // Sol menüye yalnızca sola basarak girilir (aşağı/yukarı basınca çapraz atlamasın)
+    const rail = vert && !cur.closest('.rail') ? document.querySelector('.rail') : null;
+    const found = [];
+    for (const e of (within || scope()).querySelectorAll(SEL)) {
+      if (e === cur || e.contains(cur) || cur.contains(e) || skip(e) || (rail && rail.contains(e))) continue;
+      const c = e.getBoundingClientRect();
+      if (c.width < 2 || c.height < 2 || (!within && !inView(c))) continue;
       let main;
-      // Yön, merkezlere göre belirlenir: kısmen başka bir şeyin altında kalan uzun program kutularında da doğru çalışır
+      // Yön, merkezlere göre belirlenir: kısmen başka bir şeyin altında kalan uzun kutularda da doğru çalışır
       if (dir === 'down') { if (c.top < r.top + 2 || c.top + c.height / 2 <= cy) continue; main = c.top - r.bottom; }
       else if (dir === 'up') { if (c.bottom > r.bottom - 2 || c.top + c.height / 2 >= cy) continue; main = r.top - c.bottom; }
       else if (dir === 'right') { if (c.left < r.left + 2 || c.left + c.width / 2 <= cx) continue; main = c.left - r.right; }
       else { if (c.right > r.right - 2 || c.left + c.width / 2 >= cx) continue; main = r.left - c.right; }
-      // Yan eksende ne kadar örtüşüyor? (Örtüşmeyenler — ör. sağa basınca üst satırdaki program — çok geride kalır)
-      const vert = dir === 'up' || dir === 'down';
+      // Yan eksende ne kadar örtüşüyor? (Örtüşmeyenler çok geride kalır)
       const overlap = vert ? Math.min(r.right, c.right) - Math.max(r.left, c.left) : Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top);
       const off = vert ? Math.abs(c.left + c.width / 2 - cx) : Math.abs(c.top + c.height / 2 - cy);
       if (overlap <= 2 && main < 0) continue; // yan yana durmayan ve tam ötede olmayan: atla
-      const s = Math.max(0, main) + (overlap > 2 ? off * 0.3 : 5000 + off * 2);
-      if (s < ws) { ws = s; win = e; }
+      found.push([Math.max(0, main) + (overlap > 2 ? off * 0.3 : 5000 + off * 2), e, c]);
     }
-    return win;
+    found.sort((x, y) => x[0] - y[0]);
+    for (const [, e, c] of found) if (!e.closest('[hidden]') && (within || hit(e, c))) return e;
+    return null;
   }
   function scrollable(e, dir) {
     const v = dir === 'up' || dir === 'down';
@@ -112,42 +117,104 @@
     }
     return null;
   }
+  const canScroll = (b, dir) => (dir === 'down' ? b.scrollTop + b.clientHeight < b.scrollHeight - 2 : dir === 'up' ? b.scrollTop > 2
+    : dir === 'right' ? b.scrollLeft + b.clientWidth < b.scrollWidth - 2 : b.scrollLeft > 2);
   function focus(e) {
     if (!e) return false;
-    if (!e.matches('button, a[href], input, select, textarea, summary, [tabindex]')) e.tabIndex = -1;
+    if (!e.matches(FOCUSABLE)) e.tabIndex = -1;
+    const row = e.closest('#liveList .lt-row');
+    if (row && e.matches('.lt-ch')) App.live.ensureVisible(+row.dataset.i);
     e.focus({ preventScroll: true });
-    e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!row) e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return true;
   }
   function focusRow(i) {
-    const list = $('#liveList'), ROW = 54, HEAD = 30;
-    const top = HEAD + i * ROW;
-    if (top < list.scrollTop + HEAD || top + ROW > list.scrollTop + list.clientHeight) list.scrollTop = Math.max(0, top - list.clientHeight / 2);
-    App.live.draw(true);
-    requestAnimationFrame(() => focus(document.querySelector(`#liveList .lt-row[data-i="${i}"] .lt-ch`)));
+    const r = App.live.ensureVisible(i, true);
+    if (r) focus(r.querySelector('.lt-ch'));
   }
   function start() {
     const order = ['#modal[open] button:not(.m-close), #modal[open] input', '.ctx:not([hidden]) button', `#view-${App.view.current} .lt-row.active .lt-ch`, `#view-${App.view.current} .lt-ch`, `#view-${App.view.current} .card`, `#view-${App.view.current} button`, '.rail button'];
     for (const s of order) for (const e of document.querySelectorAll(s)) if (usable(e)) return focus(e);
     return false;
   }
-  T.move = (dir) => {
-    const cur = document.activeElement;
-    if (!cur || cur === document.body || !scope().contains(cur) || !usable(cur)) return start();
-    // Kanal adından sağa: o kanalda şu an yayında olan programa git
-    if (dir === 'right' && cur.matches('.lt-ch')) {
-      const live = cur.parentElement.querySelector('.lt-prog.live');
-      if (live && usable(live)) return focus(live);
+
+  /**
+   * Kanal listesi ve rehber: satır satır, program program gezinme. Ekrandaki her öğeyi tek tek ölçmek yavaş
+   * TV'lerde tuş başına çok zaman aldığından burada satır numarası ve programların konumu kullanılır.
+   * n: art arda basılan (veya basılı tutulan) tuş sayısı. null dönerse listeden çıkılır.
+   */
+  function listMove(cur, dir, n) {
+    const L = App.live, row = cur.closest('.lt-row');
+    if (!row) return null;
+    const i = +row.dataset.i, last = L.items.length - 1, prog = cur.matches('.lt-prog');
+    if (dir === 'up' || dir === 'down') {
+      let j = i + (dir === 'down' ? n : -n);
+      if (j < 0) { if (i === 0) return null; j = 0; } // en üstteki satırdan yukarı: arama kutusu ve düğmeler
+      if (j > last) { if (i === last) return true; j = last; }
+      const r = L.ensureVisible(j); if (!r) return true;
+      const t = (prog && L.progNear(r, cur)) || r.querySelector('.lt-ch');
+      if (t.matches('.lt-prog')) L.revealProg(t);
+      return focus(t);
     }
-    const n = best(cur, dir);
-    if (n) return focus(n);
-    // Bu yönde görünen öğe yok: listeyi kaydırıp yeniden dene (uzun listeler ekranda tümüyle yer almaz)
+    if (!prog) {
+      if (dir === 'left') return null; // kategorilere
+      const t = row.querySelector('.lt-prog.live') || row.querySelector('.lt-prog:not(.past)') || row.querySelector('.lt-prog');
+      if (!t) return null;
+      L.revealProg(t);
+      return focus(t);
+    }
+    let t = cur;
+    for (let k = 0; k < n; k++) {
+      const s = dir === 'right' ? t.nextElementSibling : t.previousElementSibling;
+      if (!s || !s.matches('.lt-prog')) break;
+      t = s;
+    }
+    if (t === cur) return dir === 'left' ? focus(row.querySelector('.lt-ch')) : true;
+    L.revealProg(t);
+    return focus(t);
+  }
+  function scrollStep(box, dir) {
+    const sign = dir === 'down' || dir === 'right' ? 1 : -1;
+    if (dir === 'up' || dir === 'down') box.scrollTop += sign * Math.max(60, box.clientHeight * 0.6);
+    else box.scrollLeft += sign * Math.max(80, box.clientWidth * 0.5);
+  }
+  /** Kanal listesinin dışında bir adım. */
+  function step(cur, dir) {
+    if (cur.closest('#liveList')) { // listeden çıkış
+      if (dir === 'left') { // sola: seçili kategoriye dön
+        const a = document.querySelector('#view-live .cats .cat.active');
+        if (a && usable(a)) return focus(a);
+      }
+      return focus(best(cur, dir));
+    }
+    // Sol menüde yukarı/aşağı yalnızca menünün içinde gezinilir (en alttan yandaki sütunlara atlamasın)
+    const rail = (dir === 'up' || dir === 'down') && cur.closest('.rail');
+    if (rail) return focus(best(cur, dir, rail));
+    // Önce bulunduğu kaydırılabilir kutunun (kategoriler, film ızgarası, ayarlar…) içinde ara; dışarı ancak orada bir şey kalmayınca çık
     const box = scrollable(cur, dir);
-    if (!box) return false;
-    const v = dir === 'up' || dir === 'down', sign = dir === 'down' || dir === 'right' ? 1 : -1;
-    if (v) box.scrollTop += sign * Math.max(60, box.clientHeight * 0.6); else box.scrollLeft += sign * Math.max(80, box.clientWidth * 0.5);
-    requestAnimationFrame(() => requestAnimationFrame(() => { const m = best(cur, dir); if (m) focus(m); }));
-    return true;
+    if (box) {
+      const t = best(cur, dir, box);
+      if (t) return focus(t);
+      if (canScroll(box, dir)) { scrollStep(box, dir); return true; } // seçilecek öğe yok ama okunacak yer var
+    }
+    return focus(best(cur, dir));
+  }
+  /** n: art arda basılan tuş sayısı. Kanal listesinde hepsi birden atlanır, başka yerlerde sırayla uygulanır. */
+  T.move = (dir, n = 1) => {
+    let moved = false;
+    for (let left = n; left > 0; left--) {
+      const cur = document.activeElement;
+      if (!cur || cur === document.body || !cur.isConnected || !scope().contains(cur)) return start();
+      const rc = cur.getBoundingClientRect();
+      if (rc.width < 1 || rc.height < 1) return start();
+      if (cur.closest('#liveList')) {
+        const r = listMove(cur, dir, left);
+        if (r != null) return r || moved;
+      }
+      if (!step(cur, dir)) return moved;
+      moved = true;
+    }
+    return moved;
   };
 
   const menuFor = (e) => {
@@ -157,8 +224,19 @@
   };
 
   const DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+  // Ok tuşları bir sonraki ekran karesinde topluca işlenir: yavaş TV'de basılı tutulan tuşlar birikip
+  // bırakıldıktan sonra da kaymaya devam etmez; kanal listesinde birikenler kadar satır birden atlanır.
+  let pend = null, pendN = 0, praf = 0;
+  const flush = () => {
+    if (praf) { cancelAnimationFrame(praf); praf = 0; }
+    if (!pend) return;
+    const d = pend, n = Math.min(pendN, 8);
+    pend = null; pendN = 0;
+    T.move(d, n);
+  };
   let enterDown = null, longDone = false;
   window.addEventListener('keydown', (e) => {
+    if (pend && DIRS[e.key] !== pend) flush(); // başka bir tuş: önce bekleyen hareketi uygula (ör. aşağı + OK)
     const a = document.activeElement;
     const typing = a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea');
     if (DIRS[e.key]) {
@@ -168,7 +246,8 @@
       }
       if (a && a.matches('input[type=range]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      T.move(DIRS[e.key]);
+      pend = DIRS[e.key]; pendN++;
+      if (!praf) praf = requestAnimationFrame(flush);
       return;
     }
     if (e.key === 'Enter' && !typing) {
@@ -181,6 +260,7 @@
   }, true);
   window.addEventListener('keyup', (e) => {
     if (e.key !== 'Enter') return;
+    flush();
     const a = enterDown; enterDown = null;
     if (!a || longDone || a !== document.activeElement) return;
     e.preventDefault();

@@ -11,9 +11,33 @@
   inner.append(head, rowsBox, nowLine);
   list.append(inner);
   let drawn = '', start = 0, hasEpg = false;
+  const rowEls = new Map(); // satır numarası → ekrandaki satır (yalnızca görünen kısım çizilir)
 
   const x = (t) => CHW + ((t - start) / H) * HW;
   const tags = (name) => [...new Set((name.match(/\b(4K|UHD|FHD|HD|SD|HEVC|H265|RAW)\b/gi) || []).map((t) => t.toUpperCase()))];
+
+  /** Bir kanal satırı: kanal adı ve (rehber varsa) o kanalın programları. */
+  function makeRow(i, cur, now, end) {
+    const c = L.items[i], fav = App.favs.has(c);
+    const { cur: p } = App.epg.nowNext(c);
+    const row = el('div', { class: 'lt-row' + (c.url === cur ? ' active' : ''), style: `top:${HEAD + i * ROW}px`, 'data-i': i },
+      el('div', { class: 'lt-ch' },
+        el('span', { class: 'num' }, c.num || i + 1),
+        App.logo(c.logo, c.name),
+        el('div', { class: 'row-text', title: c.name }, el('b', {}, c.name), !hasEpg && p && el('small', {}, `${App.fmtTime(p.s)} ${p.t}`)),
+        ...tags(c.name).filter((t) => t !== 'RAW').slice(0, 1).map((t) => el('span', { class: 'tag' }, t)),
+        el('button', { class: 'heart' + (fav ? ' on' : ''), title: fav ? 'Favorilerden çıkar' : 'Favorilere ekle', 'data-fav': i }, fav ? '♥' : '♡'),
+        el('button', { class: 'more', title: 'Diğer işlemler (sağ tık)', 'data-more': i }, '⋯')));
+    if (hasEpg) for (const q of App.epg.progs(c)) {
+      if (q.e <= start || q.s >= end) continue;
+      const l = x(Math.max(q.s, start)), w = Math.max(4, x(Math.min(q.e, end)) - l);
+      const live = q.s <= now && q.e > now;
+      row.append(el('div', { class: 'lt-prog' + (live ? ' live' : q.e <= now ? ' past' : '') + (q.s < now && App.catchup.can(c, q) ? ' cu' : ''), style: `left:${l}px;width:${w - 2}px`, title: q.t, 'data-p': q.s },
+        App.reminders.has(c, q) && el('span', { class: 'bell' }, App.reminders.has(c, q) === 'record' ? '⏺' : '🔔'),
+        el('b', {}, (live ? '▸ ' : '') + q.t), el('small', {}, `${App.fmtTime(q.s)} – ${App.fmtTime(q.e)}`)));
+    }
+    return row;
+  }
 
   const L = (App.live = {
     items: [],
@@ -98,35 +122,65 @@
     },
     placeNow() { nowLine.style.left = x(Date.now()) + 'px'; },
     jumpNow() { list.scrollLeft = Math.max(0, x(Date.now()) - CHW - HW * 0.75); },
+    /**
+     * Görünen satırları çizer. Kaydırınca yalnızca görünür alana yeni giren satırlar eklenir, çıkanlar silinir
+     * (yavaş TV'lerde akıcılık için). force: hepsini yeniden kur; kumandayla odaklanılmış öğe yerinde kalır.
+     */
     draw(force = true) {
       const top = list.scrollTop - HEAD, h = list.clientHeight || 600;
       const from = Math.max(0, Math.floor(top / ROW) - 4), to = Math.min(this.items.length, Math.ceil((top + h) / ROW) + 4);
       if (!force && drawn === from + ':' + to) return;
       drawn = from + ':' + to;
+      const fe = document.activeElement, fr = fe && fe !== document.body && rowsBox.contains(fe) ? fe.closest('.lt-row') : null;
+      const fi = fr ? +fr.dataset.i : -1, fp = fr && fe.matches('.lt-prog') ? fe.dataset.p : '';
+      if (force) { rowsBox.textContent = ''; rowEls.clear(); }
+      else for (const [i, r] of rowEls) if (i < from || i >= to) { r.remove(); rowEls.delete(i); }
       const pi = App.player.item, cur = pi && (pi.arc ? pi.arc.ch.url : pi.url), now = Date.now(), end = start + HOURS * H;
-      const rows = [];
+      let first = Infinity; for (const i of rowEls.keys()) if (i < first) first = i;
+      const above = [], below = []; // DOM sırası ekrandaki sırayla aynı kalsın
       for (let i = from; i < to; i++) {
-        const c = this.items[i], fav = App.favs.has(c);
-        const { cur: p } = App.epg.nowNext(c);
-        const row = el('div', { class: 'lt-row' + (c.url === cur ? ' active' : ''), style: `top:${HEAD + i * ROW}px`, 'data-i': i },
-          el('div', { class: 'lt-ch' },
-            el('span', { class: 'num' }, c.num || i + 1),
-            App.logo(c.logo, c.name),
-            el('div', { class: 'row-text', title: c.name }, el('b', {}, c.name), !hasEpg && p && el('small', {}, `${App.fmtTime(p.s)} ${p.t}`)),
-            ...tags(c.name).filter((t) => t !== 'RAW').slice(0, 1).map((t) => el('span', { class: 'tag' }, t)),
-            el('button', { class: 'heart' + (fav ? ' on' : ''), title: fav ? 'Favorilerden çıkar' : 'Favorilere ekle', 'data-fav': i }, fav ? '♥' : '♡'),
-            el('button', { class: 'more', title: 'Diğer işlemler (sağ tık)', 'data-more': i }, '⋯')));
-        if (hasEpg) for (const q of App.epg.progs(c)) {
-          if (q.e <= start || q.s >= end) continue;
-          const l = x(Math.max(q.s, start)), w = Math.max(4, x(Math.min(q.e, end)) - l);
-          const live = q.s <= now && q.e > now;
-          row.append(el('div', { class: 'lt-prog' + (live ? ' live' : q.e <= now ? ' past' : '') + (q.s < now && App.catchup.can(c, q) ? ' cu' : ''), style: `left:${l}px;width:${w - 2}px`, title: q.t, 'data-p': q.s },
-            App.reminders.has(c, q) && el('span', { class: 'bell' }, App.reminders.has(c, q) === 'record' ? '⏺' : '🔔'),
-            el('b', {}, (live ? '▸ ' : '') + q.t), el('small', {}, `${App.fmtTime(q.s)} – ${App.fmtTime(q.e)}`)));
-        }
-        rows.push(row);
+        if (rowEls.has(i)) continue;
+        const row = makeRow(i, cur, now, end);
+        rowEls.set(i, row);
+        (first !== Infinity && i < first ? above : below).push(row);
       }
-      rowsBox.replaceChildren(...rows);
+      if (above.length) rowEls.get(first).before(...above);
+      if (below.length) rowsBox.append(...below);
+      if (fi >= 0 && !fe.isConnected) { // odaklı satır yeniden kuruldu: odağı yeni hâline taşı
+        const r = rowEls.get(fi), t = r && ((fp && r.querySelector(`.lt-prog[data-p="${fp}"]`)) || r.querySelector('.lt-ch'));
+        if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+      }
+    },
+    /**
+     * Satırı (ve bir altını/üstünü) görünür alana getirir; kumandayla gezinirken liste satır satır kayar.
+     * center: satır hiç görünmüyorsa ortaya getir (ör. oynatıcıda kanal değiştirip dönünce).
+     */
+    ensureVisible(i, center = false) {
+      const y = HEAD + i * ROW, top = list.scrollTop + HEAD, bottom = list.scrollTop + list.clientHeight;
+      if (center && (y + ROW <= top || y >= bottom)) list.scrollTop = Math.max(0, y - (list.clientHeight - ROW) / 2);
+      else if (y - ROW < top) list.scrollTop = Math.max(0, y - ROW - HEAD);
+      else if (y + 2 * ROW > bottom) list.scrollTop = y + 2 * ROW - list.clientHeight;
+      this.draw(false);
+      return rowEls.get(i) || null;
+    },
+    /** Kumanda: program kutusundan yukarı/aşağı inince yeni satırda aynı saate denk gelen program. */
+    progNear(row, cell) {
+      const l = parseFloat(cell.style.left) || 0, r = l + (parseFloat(cell.style.width) || 0);
+      const vl = list.scrollLeft + CHW, vr = list.scrollLeft + list.clientWidth;
+      const a = Math.max(l, vl), b = Math.min(r, vr), x = a < b ? (a + b) / 2 : (l + r) / 2;
+      let best = null, bd = Infinity;
+      for (const p of row.querySelectorAll('.lt-prog')) {
+        const pl = parseFloat(p.style.left) || 0, pr = pl + (parseFloat(p.style.width) || 0);
+        const d = x < pl ? pl - x : x > pr ? x - pr : 0;
+        if (d < bd) { bd = d; best = p; if (!d) break; }
+      }
+      return best;
+    },
+    /** Program kutusunu yatayda görünür alana getirir (soldaki sabit kanal sütununun altında kalmasın). */
+    revealProg(e) {
+      const l = parseFloat(e.style.left) || 0, w = e.offsetWidth, vl = list.scrollLeft + CHW, vr = list.scrollLeft + list.clientWidth;
+      if (l < vl) list.scrollLeft = Math.max(0, l - CHW - 24);
+      else if (l + w > vr) list.scrollLeft = Math.min(l - CHW - 24, l + w - list.clientWidth + 24);
     },
     step(d) {
       if (!this.items.length) return;

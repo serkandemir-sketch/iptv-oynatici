@@ -20,14 +20,17 @@ App.el = (tag, props = {}, ...kids) => {
 App.logo = (src, name, cls = 'logo') => {
   const ph = App.el('div', { class: cls }, (name || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase());
   if (!src) return ph;
-  const img = App.el('img', { class: cls, src, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+  const img = App.el('img', { class: cls, src, alt: '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' });
   img.onerror = () => img.replaceWith(ph);
   return img;
 };
 
 /* ---------- Biçimlendirme ---------- */
-App.fmtTime = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-App.fmtDay = (t) => new Date(t).toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short' });
+// Biçimleyiciler bir kez kurulur: rehberde yüzlerce saat yazılırken her seferinde kurmak yavaş TV'lerde çok zaman alır
+const fmtT = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const fmtD = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'short' });
+App.fmtTime = (t) => { const d = new Date(t); return isNaN(d) ? String(d) : fmtT.format(d); };
+App.fmtDay = (t) => { const d = new Date(t); return isNaN(d) ? String(d) : fmtD.format(d); };
 App.fmtSize = (b) => {
   if (!b) return '0 B';
   const u = ['B', 'KB', 'MB', 'GB', 'TB']; const i = Math.min(4, Math.floor(Math.log(b) / Math.log(1024)));
@@ -44,9 +47,12 @@ App.debounce = (fn, ms = 200) => { let t; return (...a) => { clearTimeout(t); t 
 
 /* ---------- Küçük ayarlar (localStorage) ---------- */
 App.prefs = {
+  v: 0, // her kayıtta artar: sık okunan ayarlardan türetilen değerler bununla önbelleğe alınır
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('iptv.' + k)); return v ?? d; } catch { return d; } },
-  set(k, v) { localStorage.setItem('iptv.' + k, JSON.stringify(v)); },
+  set(k, v) { localStorage.setItem('iptv.' + k, JSON.stringify(v)); this.v++; },
 };
+/** Ayarlardan türetilen bir değeri, ayarlar değişene kadar saklar (binlerce kanal süzülürken tekrar tekrar okumamak için). */
+App.prefs.memo = (make) => { let v = -1, val; return () => { if (v !== App.prefs.v) { v = App.prefs.v; val = make(); } return val; }; };
 
 /* ---------- Büyük veriler (IndexedDB) ---------- */
 App.db = (() => {

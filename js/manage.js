@@ -31,6 +31,8 @@
   });
 
   const changed = () => { App.emit('manage'); };
+  // Gizlenenler: ayarlar değişmedikçe yeniden okunmaz (liste süzülürken her kanal için sorulur)
+  const hidden = App.prefs.memo(() => ({ g: new Set(P.get('hiddenGroups', [])), c: new Set(P.get('hiddenCh', [])) }));
 
   const M = (App.manage = {
     menu,
@@ -41,7 +43,7 @@
     },
     hiddenGroups: () => new Set(P.get('hiddenGroups', [])),
     hiddenCh: () => new Set(P.get('hiddenCh', [])),
-    visible(c) { return !M.hiddenGroups().has(c.group) && !M.hiddenCh().has(key(c)); },
+    visible(c) { const h = hidden(); return !h.g.has(c.group) && !(h.c.size && h.c.has(key(c))); },
     /** Kategorileri kullanıcının sırasına göre dizer. */
     sortGroups(entries) {
       const order = P.get('groupOrder', []);

@@ -8,7 +8,7 @@
   const poster = (src, name) => {
     const ph = el('div', { class: 'poster' }, '🎬');
     if (!src) return ph;
-    const img = el('img', { class: 'poster', src, alt: name || '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+    const img = el('img', { class: 'poster', src, alt: name || '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' });
     img.onerror = () => img.replaceWith(ph);
     return img;
   };
