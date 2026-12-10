@@ -283,10 +283,16 @@
       el('div', {},
         el('b', {}, '📱 Telefonun kamerasıyla okutun'),
         el('p', { class: 'small' }, 'Telefonda açılan sayfada yazdıklarınız TV\'deki arama kutusuna geçer. Aynı sayfada kumanda tuşları da var.'),
+        el('p', { class: 'small' }, '📲 Bir kez okutmanız yeterli: telefonda sayfayı ana ekrana ekleyin, sonra uygulama gibi açılır.'),
         el('p', { class: 'muted small' }, 'Telefon, TV ile aynı Wi-Fi ağında olmalı. Okutamazsanız telefonun tarayıcısına şunu yazın:'),
         el('code', { class: 'small' }, url)));
   };
-  T.showPhone = () => App.modal.open(el('h2', {}, '📱 Telefondan yaz ve kumanda et'), T.phoneBox());
+  T.showPhone = () => App.modal.open(el('h2', {}, '📱 Telefondan yaz ve kumanda et'), T.phoneBox(),
+    A && A.resetRemote && el('div', { class: 'm-actions' }, el('button', { class: 'btn', onclick: () => {
+      if (!confirm('Telefon bağlantısı sıfırlansın mı? Telefonlardaki eski kısayollar çalışmaz, QR kodu yeniden okutmanız gerekir.')) return;
+      A.resetRemote(); T.showPhone(); App.toast('Yeni QR kod oluşturuldu.');
+    } }, '🔄 Telefon bağlantısını sıfırla')),
+    el('p', { class: 'muted small' }, 'Not: TV\'nin ağ adresi değişirse (ör. modem yenilenince) telefondaki kısayol çalışmayabilir; o zaman QR kodu yeniden okutun.'));
   T.kbIsOpen = () => kb.open;
   function focus(e) {
     if (!e) return false;

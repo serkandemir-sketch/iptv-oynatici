@@ -35,11 +35,16 @@ class LocalServer(
     private val appVersion: String,
     private val onImport: (String) -> Boolean,
     private val onRemote: (JSONObject) -> Boolean = { false },
+    remoteToken: String = newToken(),
 ) {
+    companion object {
+        fun newToken(): String = (1..16).map { "abcdefghijkmnpqrstuvwxyz23456789".random() }.joinToString("")
+    }
     var port = 0; private set
     val pin: String = (1000..9999).random().toString()
-    /** Telefondan kumanda sayfasının anahtarı (TV'deki QR kodda bulunur, program her açılışta yenilenir). */
-    val token: String = (1..16).map { "abcdefghijkmnpqrstuvwxyz23456789".random() }.joinToString("")
+    /** Telefondan kumanda sayfasının anahtarı (TV'deki QR kodda bulunur). Kalıcıdır: QR bir kez okutulur;
+     *  istenirse Ayarlar'dan yenilenir (eski telefon bağlantıları geçersiz olur). */
+    @Volatile var token: String = remoteToken
     /** Programda henüz liste yokken aktarım PIN'siz kabul edilir (ilk kurulumda hiçbir şey yazmak gerekmesin). */
     @Volatile var openImport = false
     private val pool = Executors.newCachedThreadPool()
@@ -157,7 +162,17 @@ class LocalServer(
         }
         // Telefondan yazma ve kumanda: aynı ağdan, yalnızca QR koddaki anahtarla
         if (r.path == "/remote" || r.path == "/remote.html") return if (r.query["k"] == token) static("/remote.html", out) else text(out, 403, "QR kodu TV'den yeniden okutun.")
-        if (r.path == "/css/mimi.svg") return static(r.path, out)
+        if (r.path == "/css/mimi.svg" || r.path == "/css/mimi-192.png") return static(r.path, out)
+        // Telefonun ana ekranına eklenince uygulama gibi açılması için (adres anahtarı içerir)
+        if (r.path == "/remote.webmanifest") {
+            if (r.query["k"] != token) return text(out, 403, "Yasak")
+            val icon = JSONObject().put("src", "css/mimi-192.png").put("sizes", "192x192").put("type", "image/png").put("purpose", "any")
+            return send(out, 200, "application/manifest+json; charset=utf-8", JSONObject()
+                .put("name", "MimiTV kumanda").put("short_name", "MimiTV")
+                .put("start_url", "remote?k=$token").put("scope", "./").put("display", "standalone")
+                .put("background_color", "#16112a").put("theme_color", "#16112a")
+                .put("icons", JSONArray().put(icon)).toString().toByteArray(Charsets.UTF_8))
+        }
         if (r.path == "/api/remote" && r.method == "POST") {
             if (r.query["k"] != token) return json(out, 403, JSONObject().put("error", "anahtar"))
             val o = try { JSONObject(String(r.body, Charsets.UTF_8)) } catch (_: Exception) { return json(out, 400, JSONObject().put("ok", false)) }

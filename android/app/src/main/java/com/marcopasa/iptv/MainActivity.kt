@@ -62,7 +62,10 @@ class MainActivity : Activity() {
             })
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        server = LocalServer(assets, BuildConfig.VERSION_NAME, { json -> importBackup(json) }, { o -> remote(o) })
+        // Telefon kumandasının anahtarı saklanır: QR kod bir kez okutulur, telefonun ana ekranındaki kısayol hep çalışır
+        val sp = getSharedPreferences("mimitv", MODE_PRIVATE)
+        val tok = sp.getString("remoteToken", null) ?: LocalServer.newToken().also { sp.edit().putString("remoteToken", it).apply() }
+        server = LocalServer(assets, BuildConfig.VERSION_NAME, { json -> importBackup(json) }, { o -> remote(o) }, tok)
         val port = server.start(38517)
         updater = Updater(this) { js -> runOnUiThread { web.evaluateJavascript(js, null) } }
 
@@ -192,6 +195,13 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun exitApp() = runOnUiThread { finish() }
         @JavascriptInterface fun remoteInfo(): String = JSONObject().put("ip", server.lanAddress()).put("port", server.port).put("token", server.token).toString()
+        /** Telefon bağlantısını sıfırla: yeni QR kod, eski telefonlar artık bağlanamaz. */
+        @JavascriptInterface fun resetRemote(): String {
+            val t = LocalServer.newToken()
+            getSharedPreferences("mimitv", MODE_PRIVATE).edit().putString("remoteToken", t).apply()
+            server.token = t
+            return remoteInfo()
+        }
         @JavascriptInterface fun hasVoice(): Boolean = try { voiceIntent().resolveActivity(packageManager) != null } catch (_: Exception) { false }
         /** Kumandanın mikrofonuyla arama (Google'ın konuşma tanıma ekranı). Sonuç App.tv.voiceText'e gelir. */
         @JavascriptInterface fun voice(): Boolean {

@@ -1,6 +1,11 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.6.1', [
+    'Telefondan kumanda: QR kod artık bir kez okutulur, MimiTV yeniden açılınca değişmez',
+    'Telefondaki kumanda sayfası ana ekrana eklenebilir; kendi simgesiyle uygulama gibi açılır',
+    'Ayarlar → TV uygulaması → 📱 Telefondan kumanda bölümünde "Telefon bağlantısını sıfırla" düğmesi (yeni QR kod)',
+  ]],
   ['2.6.0', [
     'Uyku zamanlayıcısı: 15 dakika ile 2 saat arası seçilir, süre dolunca yayın kapanır (TV\'de program da kapanır). TV\'de kanal listesinin üstündeki 🌙 düğmesi veya yayın açıkken sarı tuş; bilgisayarda oynatıcıdaki 🌙 düğmesi',
     'Çocuk ekran süresi: günlük izleme süresi ve yatma saati (Ayarlar → Profiller). Süre dolunca "Bugünlük bu kadar" ekranı çıkar; MİMİ PIN\'iyle 30 dakika ek süre verilebilir',

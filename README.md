@@ -79,6 +79,7 @@ Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
    Süre dolunca çocuk profilinde yayın kapanır ve "Bugünlük bu kadar" ekranı çıkar; MİMİ PIN'iyle 30 dakika ek süre verilebilir.
 7. **Telefondan yazma ve kumanda:** **Ayarlar → TV uygulaması → 📱 Telefondan kumanda** (veya ekran klavyesindeki 📱)
    ile çıkan QR kodu telefonla okutun. Telefonda yazdığınız TV'deki arama kutusuna geçer; sayfada kumanda tuşları da vardır.
+   QR bir kez okutulur; telefonda sayfayı ana ekrana eklerseniz uygulama gibi açılır.
 8. **Sesli arama:** arama kutularının yanındaki 🎤 düğmesi veya kumandanın arama tuşu (TV'de Google konuşma tanıma gerekir).
 9. **Otomatik kare hızı:** **Ayarlar → Oynatma** bölümünden açılırsa TV ekranı yayının kare hızına (25/50/60) geçer.
 

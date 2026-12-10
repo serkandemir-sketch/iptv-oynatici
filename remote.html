@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>MimiTV kumanda</title>
 <link rel="icon" href="css/mimi.svg">
+<link rel="apple-touch-icon" href="css/mimi-192.png">
+<meta name="theme-color" content="#16112a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MimiTV">
+<script>
+  // Ana ekrana eklenince uygulama gibi açılsın (adres TV'nin anahtarını içerir)
+  (() => { const k = new URLSearchParams(location.search).get('k'); if (!k) return;
+    const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'remote.webmanifest?k=' + encodeURIComponent(k); document.head.append(l); })();
+</script>
 <style>
   :root { --bg: #16112a; --panel: #211a3c; --line: #382c5e; --text: #f7f0ff; --muted: #b7a8dc; --accent: #ff5fa2; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -26,6 +36,10 @@
   .bar button { font-size: 15px; padding: 12px 0; }
   .msg { min-height: 20px; font-size: 13px; color: var(--muted); margin-top: 8px; }
   .err { color: #ffb4b4; }
+  .tip { font-size: 14px; color: var(--muted); }
+  .tip b { color: var(--text); }
+  .tip ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
+  @media (display-mode: standalone) { .tip { display: none; } }
 </style>
 </head>
 <body>
@@ -49,6 +63,13 @@
       <button data-k="voldown">🔉</button><button data-k="mute">🔇</button><button data-k="volup">🔊</button><button data-k="info">ℹ️</button>
     </div>
   </div>
+  <div class="box tip" id="tip">
+    <b>📲 Bir dahaki sefere QR okutmayın:</b> bu sayfayı telefonun ana ekranına ekleyin, MimiTV kumandası uygulama gibi açılır.
+    <ul>
+      <li><b>Android (Chrome):</b> sağ üstteki ⋮ → "Ana ekrana ekle"</li>
+      <li><b>iPhone (Safari):</b> alttaki Paylaş □↑ → "Ana Ekrana Ekle"</li>
+    </ul>
+  </div>
 <script>
 'use strict';
 (() => {
@@ -59,10 +80,10 @@
   async function post(body) {
     try {
       const r = await fetch('api/remote?k=' + encodeURIComponent(k), { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'text/plain' } });
-      if (r.status === 403) return say('Bağlantı süresi dolmuş. TV\'deki QR kodu yeniden okutun.', true), false;
+      if (r.status === 403) return say('Bu bağlantı artık geçersiz (TV\'de sıfırlanmış). TV\'deki QR kodu yeniden okutun.', true), false;
       if (!r.ok) return say('TV yanıt vermedi.', true), false;
       return true;
-    } catch { say('TV\'ye ulaşılamadı. Telefon TV ile aynı Wi-Fi ağında mı?', true); return false; }
+    } catch { say('TV\'ye ulaşılamadı. TV ve MimiTV açık mı, telefon aynı Wi-Fi ağında mı?', true); return false; }
   }
   let timer = 0, last = null;
   const live = () => { clearTimeout(timer); timer = setTimeout(() => { if (t.value !== last) { last = t.value; post({ text: t.value }); } }, 350); };
