@@ -1,6 +1,14 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.6.0', [
+    'Uyku zamanlayıcısı: 15 dakika ile 2 saat arası seçilir, süre dolunca yayın kapanır (TV\'de program da kapanır). TV\'de kanal listesinin üstündeki 🌙 düğmesi veya yayın açıkken sarı tuş; bilgisayarda oynatıcıdaki 🌙 düğmesi',
+    'Çocuk ekran süresi: günlük izleme süresi ve yatma saati (Ayarlar → Profiller). Süre dolunca "Bugünlük bu kadar" ekranı çıkar; MİMİ PIN\'iyle 30 dakika ek süre verilebilir',
+    'Telefondan yazma ve kumanda: TV\'deki QR kodu telefonla okutun; telefonda yazdığınız TV\'deki arama kutusuna geçer, telefonda kumanda tuşları da var (Ayarlar → TV uygulaması veya ekran klavyesinde 📱)',
+    'Sesli arama: arama kutularının yanındaki 🎤 düğmesi, ekran klavyesindeki "🎤 Sesle" veya kumandanın arama tuşu',
+    'Otomatik kare hızı (TV): TV ekranı yayının kare hızına (25/50/60) geçer, maçlarda takılma azalır. Ayarlar → Oynatma bölümünden açılır',
+    'Film ve dizi bilgileri: ücretsiz TMDB anahtarıyla Türkçe özet, puan, türler, oyuncular ve fragman (Ayarlar → Film ve dizi bilgileri)',
+  ]],
   ['2.5.0', [
     'Tekrarlayan kayıt: rehberde programa tıklayıp "🔁 Tekrarlayan kayıt" ile bir dizinin her yayını, her gün, hafta içi her gün veya her hafta aynı saatte kendiliğinden kaydedilir',
     'Tekrarlayan kayıtlar Rehber → Hatırlatıcılar listesinde görünür; tek bir yayın veya kuralın tamamı kaldırılabilir',

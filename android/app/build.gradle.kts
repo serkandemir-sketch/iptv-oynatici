@@ -51,7 +51,7 @@ android {
 // Arayüz dosyaları (masaüstüyle aynı) uygulamanın içine kopyalanır
 val copyWeb by tasks.registering(Sync::class) {
     from(webRoot) {
-        include("index.html", "js/**", "css/**")
+        include("index.html", "remote.html", "js/**", "css/**")
         into("www")
     }
     into(layout.buildDirectory.dir("web-assets"))

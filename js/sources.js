@@ -103,11 +103,13 @@
       kind: 'movie', id: 'xv:' + v.stream_id, name: v.name || '', poster: v.stream_icon || '',
       group: vC[String(v.category_id)] || 'Diğer', rating: v.rating || '', added: Number(v.added) || 0,
       url: `${x.base}/movie/${x.u}/${x.p}/${v.stream_id}.${v.container_extension || 'mp4'}`, xt: v.stream_id,
+      ...(+v.tmdb || +v.tmdb_id ? { tmdb: +v.tmdb || +v.tmdb_id } : {}),
     }));
     const series = ss.map((s) => ({
       kind: 'series', id: 'xs:' + s.series_id, name: s.name || '', poster: s.cover || '',
       group: sC[String(s.category_id)] || 'Diğer', rating: s.rating || '', plot: s.plot || '',
       year: (s.releaseDate || s.release_date || '').slice(0, 4), xt: s.series_id,
+      ...(+s.tmdb || +s.tmdb_id ? { tmdb: +s.tmdb || +s.tmdb_id } : {}),
     }));
     return { live, movies, series, epgUrl: `${x.base}/xmltv.php?${x.q}`, account: info.user_info };
   }

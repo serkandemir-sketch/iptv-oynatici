@@ -19,6 +19,10 @@
     App.prefs.set('history', [url, ...App.prefs.get('history', []).filter((u) => u !== url)].slice(0, 40));
   };
 
+  // Diğer bölümlerin oynatıcıya ekleyeceği bilgiler (uyku zamanlayıcısı, çocuk süre sınırı…)
+  const extras = [];
+  T.addPlayExtra = (fn) => extras.push(fn);
+  T.nativeOpen = false;
   /** Oynatmayı Android'in oynatıcısına verir. Canlı yayında görünen kanal listesi de gönderilir (kanal değiştirmek için). */
   T.play = (item) => {
     let list = [item], index = 0;
@@ -30,7 +34,11 @@
     }
     const now = (c) => { try { const { cur } = App.epg.nowNext(c); return (cur && cur.t) || ''; } catch { return ''; } };
     T.cur = item;
+    const more = {};
+    for (const f of extras) { try { Object.assign(more, f(item) || {}); } catch {} }
+    T.nativeOpen = true;
     A.play(JSON.stringify({
+      ...more, afr: !!App.prefs.get('afr', false),
       kind: item.kind === 'live' ? 'live' : 'vod', index, ua: ua(), aspect: App.prefs.get('aspect', 'auto'),
       startMs: item.kind === 'live' ? 0 : Math.round(App.player.resumeFrom(item) * 1000),
       list: list.map((c, i) => ({ name: c.name, url: c.url, alts: c.alts || [], num: Number(c.num) || i + 1, group: c.group || '', now: item.kind === 'live' ? now(c) : '' })),
@@ -39,12 +47,14 @@
 
   /** Oynatıcı kapanınca: son kanalı geçmişe yaz, filmde kalınan yeri kaydet. */
   T.nativeDone = (json) => {
+    T.nativeOpen = false;
     let r; try { r = JSON.parse(json); } catch { return; }
+    try { App.emit('native-done', r); } catch {}
     if (r.aspect && r.aspect !== App.prefs.get('aspect', 'auto')) App.prefs.set('aspect', r.aspect); // oynatıcıda değiştirilen görüntü oranı
     if (r.kind === 'live') {
       addHistory(r.url);
       const i = App.live.items ? App.live.items.findIndex((c) => c.url === r.url) : -1;
-      if (i >= 0 && App.view.current === 'live') focusRow(i);
+      if (i >= 0 && App.view.current === 'live' && !pf()) focusRow(i);
     } else if (T.cur && r.dur) {
       const k = App.player.progressKey(T.cur);
       if (k) {
@@ -56,6 +66,9 @@
       }
     }
   };
+
+  // Ana ekrana dönüldü (oynatıcı, sesli arama veya Ev tuşundan sonra)
+  T.resumed = () => { setTimeout(() => { T.nativeOpen = false; }, 500); };
 
   /* ---------- Kumanda ile gezinme ---------- */
   T.start = () => start();
@@ -134,7 +147,7 @@
 
   const kb = el('dialog', { id: 'tvkb', class: 'tvkb' });
   document.body.append(kb);
-  let kbT = null, kbUpper = false, kbSym = false;
+  let kbT = null, kbUpper = false, kbSym = false, kbPhone = false;
   const ROWS = { letters: ['1234567890', 'QWERTYUIOPĞÜ', 'ASDFGHJKLŞİ', 'ZXCVBNMÖÇ.'], symbols: ['1234567890', '.,:;/\\-_@', '!?&=+*#%()', '\'"<>[]{}~|'] };
   const kbShow = () => { const t = kbT; if (!t) return; const v = t.value || ''; kb.querySelector('.kb-val').textContent = v; kb.querySelector('.kb-ph').hidden = !!v; };
   const kbSet = (v) => {
@@ -151,8 +164,11 @@
     const rows = (kbSym ? ROWS.symbols : ROWS.letters).map((r) => el('div', { class: 'kb-row' }, ...[...r].map(key)));
     kb.replaceChildren(el('div', { class: 'kb-box' },
       el('div', { class: 'kb-top' }, el('small', {}, kbT.placeholder || kbT.getAttribute('aria-label') || 'Yazın'),
-        el('div', { class: 'kb-field' }, el('span', { class: 'kb-ph' }, kbT.placeholder || ''), el('span', { class: 'kb-val' }), el('i', { class: 'kb-caret' }))),
-      ...rows,
+        el('div', { class: 'kb-field' }, el('span', { class: 'kb-ph' }, kbT.placeholder || ''), el('span', { class: 'kb-val' }), el('i', { class: 'kb-caret' })),
+        el('div', { class: 'kb-extra' },
+          T.hasVoice() && el('button', { 'data-c': 'voice' }, '🎤 Sesle'),
+          A && el('button', { 'data-c': 'phone', class: kbPhone ? 'on' : '' }, '📱 Telefondan'))),
+      kbPhone ? el('div', { class: 'kb-phone' }, T.phoneBox()) : rows,
       el('div', { class: 'kb-row' },
         el('button', { 'data-c': 'case', class: 'wide' + (kbUpper ? ' on' : '') }, '⇧ ' + (kbUpper ? 'ABC' : 'abc')),
         el('button', { 'data-c': 'sym', class: 'wide' }, kbSym ? 'ABC' : '?123'),
@@ -161,11 +177,11 @@
         el('button', { 'data-c': 'clear', class: 'wide' }, 'Temizle'),
         el('button', { 'data-c': 'ok', class: 'wide ok' }, '✓ Tamam'))));
     kbShow();
-    const f = (prev && kb.querySelector(`[data-c="${CSS.escape(prev)}"]`)) || kb.querySelector('[data-c="Q"]') || kb.querySelector('[data-c="1"]');
+    const f = (prev && kb.querySelector(`[data-c="${CSS.escape(prev)}"]`)) || kb.querySelector('[data-c="Q"]') || kb.querySelector('[data-c="1"]') || kb.querySelector('[data-c="phone"]');
     if (f) f.focus();
   }
   function kbOpen(t) {
-    kbT = t; kbSym = false;
+    kbT = t; kbSym = false; kbPhone = false;
     kbUpper = false;
     if (!kb.open) kb.showModal();
     kbDraw();
@@ -189,6 +205,8 @@
     if (c === 'space') return kbSet(v + ' ');
     if (c === 'case') { kbUpper = !kbUpper; return kbDraw(); }
     if (c === 'sym') { kbSym = !kbSym; return kbDraw(); }
+    if (c === 'phone') { kbPhone = !kbPhone; return kbDraw(); }
+    if (c === 'voice') return T.voice(kbT);
     kbSet(v + b.dataset.v);
   });
   kb.addEventListener('cancel', (e) => { e.preventDefault(); kbClose(false); });
@@ -199,6 +217,76 @@
     else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopImmediatePropagation(); kbSet((kbT.value || '').slice(0, -1)); }
   }, true);
   T.kbOpen = (t) => kbOpen(t);
+
+  /* ---------- Telefondan yazma ve sesli arama ---------- */
+  const SEARCH = { live: '#liveSearch', guide: '#guideSearch', movies: '#movieSearch', series: '#seriesSearch' };
+  /** Gelen yazının gideceği kutu: açık klavyedeki, seçili olan ya da o sayfanın arama kutusu. */
+  function target() {
+    if (kb.open && kbT) return kbT;
+    const a = document.activeElement;
+    if (a && a.matches(TEXT) && scope().contains(a)) return a;
+    if (pf() || $('#modal').open) return null;
+    if (!SEARCH[App.view.current]) App.view.show('live');
+    return $(SEARCH[App.view.current]);
+  }
+  function fill(t, text, done) {
+    if (!t || !t.isConnected) return;
+    if (kb.open && t === kbT) { kbSet(text); if (done) kbClose(true); return; }
+    t.value = text; t.dispatchEvent(new Event('input', { bubbles: true }));
+    if (done) {
+      t.dispatchEvent(new Event('change', { bubbles: true }));
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+      if (t.offsetParent) focus(t);
+    }
+  }
+  /** Telefondaki kumanda sayfasından gelen yazı (done: "Gönder"e basıldı). */
+  T.remoteText = (text, done) => fill(target(), String(text || ''), !!done);
+
+  T.hasVoice = () => { try { return !!(A && A.hasVoice && A.hasVoice()); } catch { return false; } };
+  let voiceFor = null;
+  /** Kumandanın mikrofonuyla arama. t: yazının gideceği kutu (verilmezse o sayfanın arama kutusu). */
+  T.voice = (t) => {
+    if (!T.hasVoice()) { App.toast('Bu TV\'de sesli arama kullanılamıyor (Google konuşma tanıma uygulaması gerekir).'); return; }
+    voiceFor = (t && t.nodeType && t) || target();
+    if (!voiceFor) return;
+    A.voice();
+  };
+  T.voiceText = (text) => {
+    const t = voiceFor; voiceFor = null;
+    if (!text) { App.toast('🎤 Ses anlaşılamadı, tekrar deneyin.'); return; }
+    App.toast(`🎤 "${text}" aranıyor`);
+    fill(t && t.isConnected ? t : target(), text, true);
+  };
+  // TV'de arama kutularının yanında mikrofon düğmesi
+  if (T.hasVoice()) for (const s of Object.values(SEARCH)) {
+    const i = $(s); if (!i) continue;
+    i.after(el('button', { class: 'btn voice-btn', title: 'Sesle ara', onclick: () => T.voice(i) }, '🎤'));
+  }
+
+  // QR kod kütüphanesi yalnızca gerektiğinde yüklenir
+  let qrLib = null;
+  const loadQr = () => (qrLib ||= new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = 'js/lib/qrcode.js'; s.onload = ok; s.onerror = () => { qrLib = null; no(new Error('qr')); };
+    document.head.append(s);
+  }));
+  /** Telefonla okutulacak QR kod: telefonda yazı yazma ve kumanda sayfası açılır. */
+  T.phoneBox = () => {
+    let info = {}; try { info = JSON.parse(A.remoteInfo()); } catch {}
+    if (!info.ip) return el('p', { class: 'muted' }, 'TV bir ağa bağlı görünmüyor. Wi-Fi veya kablo bağlantısını kontrol edin.');
+    const url = `http://${info.ip}:${info.port}/remote?k=${info.token}`;
+    const box = el('div', { class: 'qr' }, '…');
+    loadQr().then(() => {
+      const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+      box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    }).catch(() => { box.textContent = 'QR kod gösterilemedi.'; });
+    return el('div', { class: 'phone-box' }, box,
+      el('div', {},
+        el('b', {}, '📱 Telefonun kamerasıyla okutun'),
+        el('p', { class: 'small' }, 'Telefonda açılan sayfada yazdıklarınız TV\'deki arama kutusuna geçer. Aynı sayfada kumanda tuşları da var.'),
+        el('p', { class: 'muted small' }, 'Telefon, TV ile aynı Wi-Fi ağında olmalı. Okutamazsanız telefonun tarayıcısına şunu yazın:'),
+        el('code', { class: 'small' }, url)));
+  };
+  T.showPhone = () => App.modal.open(el('h2', {}, '📱 Telefondan yaz ve kumanda et'), T.phoneBox());
   T.kbIsOpen = () => kb.open;
   function focus(e) {
     if (!e) return false;
@@ -407,7 +495,7 @@
     try {
       const j = JSON.parse(json);
       if (j.app !== 'iptv-player') throw new Error('Bu bir yedek değil');
-      for (const [k, v] of Object.entries(j.prefs || {})) if (k.startsWith('iptv.') && !['iptv.seenVersion', 'iptv.view', 'iptv.profilePin', 'iptv.profile'].includes(k)) localStorage.setItem(k, v);
+      for (const [k, v] of Object.entries(j.prefs || {})) if (k.startsWith('iptv.') && !['iptv.seenVersion', 'iptv.view', 'iptv.profilePin', 'iptv.profile', 'iptv.kidsUsage', 'iptv.sleepAt'].includes(k)) localStorage.setItem(k, v);
       await App.db.put('kv', j.lists || [], 'lists');
       if (App.modal) App.modal.close();
       App.toast(`Bilgisayardan ${(j.lists || []).length} liste aktarıldı, açılıyor…`, { timeout: 0 });
@@ -439,8 +527,9 @@
       el('button', { class: 'btn primary', onclick: () => { App.toast('Kontrol ediliyor…'); A.checkUpdate(); } }, 'Güncellemeleri kontrol et'),
       T.update && el('button', { class: 'btn', onclick: () => A.installUpdate() }, `Sürüm ${T.update.version}'i yükle`),
       el('button', { class: 'btn', onclick: T.showPair }, '💻 Bilgisayardan liste aktar'),
+      el('button', { class: 'btn', onclick: T.showPhone }, '📱 Telefondan kumanda'),
       el('button', { class: 'btn danger', onclick: () => A.exitApp() }, 'Programdan çık')),
-    el('p', { class: 'muted small' }, 'Kumanda: ok tuşları ile gezinin, OK ile seçin, OK\'a basılı tutunca kanal menüsü açılır. Yayında yukarı/aşağı veya CH+/CH− kanal değiştirir, rakamlarla kanal numarası girilir, OK ile ses ve altyazı seçilir.'));
+    el('p', { class: 'muted small' }, 'Kumanda: ok tuşları ile gezinin, OK ile seçin, OK\'a basılı tutunca kanal menüsü açılır. Yayında yukarı/aşağı veya CH+/CH− kanal değiştirir, rakamlarla kanal numarası girilir, OK ile ses ve altyazı seçilir, sarı tuş uyku zamanlayıcısını ayarlar.'));
 
   // İlk açılış: liste yoksa bilgisayardan aktarmayı öner
   window.addEventListener('load', () => setTimeout(() => {

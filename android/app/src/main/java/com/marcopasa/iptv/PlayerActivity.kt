@@ -4,10 +4,12 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
+import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -16,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -28,13 +31,18 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.ui.PlayerView
 import org.json.JSONObject
+import java.lang.ref.WeakReference
+import kotlin.math.abs
 
 /**
  * Tam ekran oynatıcı (Android'in kendi donanım çözücüsüyle, ExoPlayer).
  * Canlı yayında: yukarı/aşağı ve CH+/CH- ile kanal değiştirme, rakamlarla kanal numarası,
  * OK ile kanal bilgisi ve ses/altyazı seçimi. Bağlantı koparsa kendiliğinden yeniden bağlanır.
+ * Sarı tuş: uyku zamanlayıcısı. İstenirse TV ekranının yenileme hızı yayının kare hızına uydurulur (otomatik kare hızı).
+ * Çocuk profilinde izleme süresi dolunca (veya yatma saatinde) yayın kendiliğinden kapanır.
  */
 @OptIn(UnstableApi::class)
 class PlayerActivity : Activity() {
@@ -60,6 +68,20 @@ class PlayerActivity : Activity() {
     private val aspects = listOf("auto" to "Otomatik", "fill" to "Ekranı doldur", "stretch" to "Uzat", "16:9" to "16:9", "4:3" to "4:3")
     private var aspect = "auto"
     private var frame: AspectRatioFrameLayout? = null
+    // Uyku zamanlayıcısı (0: kapalı) ve çocuk profilinin süre sınırı (0: yok); ikisi de saat olarak (epoch ms)
+    private var sleepAt = 0L
+    private var sleepWarned = false
+    private var stopAt = 0L
+    private var stopMsg = ""
+    private var stopWarned = false
+    private var endReason = ""
+    private var openedAt = 0L
+    private val sleepSteps = listOf(0, 15, 30, 45, 60, 90, 120)
+    // Otomatik kare hızı
+    private var afr = false
+    @Volatile private var afrFps = 0f
+    private val frameTimes = LongArray(48)
+    private var frameCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +90,11 @@ class PlayerActivity : Activity() {
         live = d.optString("kind", "live") == "live"
         startMs = d.optLong("startMs", 0)
         aspect = d.optString("aspect", "auto").takeIf { a -> aspects.any { it.first == a } } ?: "auto"
+        sleepAt = d.optLong("sleepAt", 0).takeIf { it > System.currentTimeMillis() } ?: 0L
+        stopAt = d.optLong("stopAt", 0)
+        stopMsg = d.optString("stopMsg")
+        afr = d.optBoolean("afr", false)
+        openedAt = System.currentTimeMillis()
         idx = d.optInt("index", 0)
         val arr = d.optJSONArray("list")
         val l = ArrayList<Ch>()
@@ -88,6 +115,7 @@ class PlayerActivity : Activity() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .setLoadControl(load).build()
         player.addListener(listener)
+        if (afr && Build.VERSION.SDK_INT >= 23) player.setVideoFrameMetadataListener(frameListener)
 
         view = PlayerView(this).apply {
             player = this@PlayerActivity.player
@@ -116,7 +144,72 @@ class PlayerActivity : Activity() {
         setContentView(root)
         frame = view.findViewById(androidx.media3.ui.R.id.exo_content_frame)
         applyAspect()
+        if (stopAt in 1..System.currentTimeMillis()) { endReason = "limit"; finishWithResult(); return }
         playChannel(idx, true)
+        h.postDelayed(timers, 1000)
+    }
+
+    /* ---------- Uyku zamanlayıcısı ve çocuk süre sınırı ---------- */
+    private val timers = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            if (stopAt > 0) {
+                if (now >= stopAt) { endReason = "limit"; finishWithResult(); return }
+                if (!stopWarned && stopAt - now <= 60_000) { stopWarned = true; setStatus(stopMsg.ifEmpty { "⏳ İzleme süresi 1 dakika sonra doluyor" }) }
+            }
+            if (sleepAt > 0) {
+                if (now >= sleepAt) { endReason = "sleep"; finishWithResult(); return }
+                if (!sleepWarned && sleepAt - now <= 60_000) { sleepWarned = true; setStatus("😴 Uyku zamanlayıcısı: 1 dakika sonra kapanacak. İptal için herhangi bir tuşa basın.") }
+            }
+            h.postDelayed(this, 5000)
+        }
+    }
+
+    /** Sarı tuş: kapalı → 15 → 30 → 45 → 60 → 90 → 120 dk → kapalı. */
+    private fun cycleSleep() {
+        val left = if (sleepAt > 0) ((sleepAt - System.currentTimeMillis()) / 60_000).toInt() else 0
+        val next = sleepSteps.firstOrNull { it > left + 1 } ?: 0
+        sleepAt = if (next == 0) 0 else System.currentTimeMillis() + next * 60_000L
+        sleepWarned = false
+        setStatus(if (next == 0) "😴 Uyku zamanlayıcısı kapalı" else "😴 Uyku zamanlayıcısı: $next dakika sonra kapanacak")
+        h.removeCallbacks(clearStatus); h.postDelayed(clearStatus, 2500)
+    }
+
+    /* ---------- Otomatik kare hızı ---------- */
+    // Yayının kare hızı (biliniyorsa yayın bilgisinden, bilinmiyorsa gelen karelerin zamanlarından) bulunur;
+    // TV'nin aynı çözünürlükte bu hıza (veya katına) uyan bir ekran modu varsa ona geçilir. Oynatıcı kapanınca TV eski moduna döner.
+    private val frameListener = VideoFrameMetadataListener { presentationTimeUs, _, format, _ ->
+        if (afrFps > 0f) return@VideoFrameMetadataListener
+        if (format.frameRate != Format.NO_VALUE.toFloat() && format.frameRate > 1f) { setFps(format.frameRate); return@VideoFrameMetadataListener }
+        if (frameCount < frameTimes.size) frameTimes[frameCount++] = presentationTimeUs
+        if (frameCount == frameTimes.size) {
+            val ds = (1 until frameTimes.size).map { frameTimes[it] - frameTimes[it - 1] }.filter { it in 5_000..100_000 }.sorted()
+            frameCount = 0
+            if (ds.size >= 20) setFps(1_000_000f / ds[ds.size / 2])
+        }
+    }
+    private val rates = floatArrayOf(23.976f, 24f, 25f, 29.97f, 30f, 47.952f, 48f, 50f, 59.94f, 60f)
+    private fun setFps(raw: Float) {
+        val fps = rates.minByOrNull { abs(it - raw) }?.takeIf { abs(it - raw) / it < 0.03f } ?: return
+        afrFps = fps
+        h.post { applyFrameRate(fps) }
+    }
+    private fun applyFrameRate(fps: Float) {
+        if (Build.VERSION.SDK_INT < 23 || isFinishing) return
+        @Suppress("DEPRECATION") val d: Display = windowManager.defaultDisplay
+        val cur = d.mode
+        val same = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+        // Kare hızının tam katı olan yenileme hızları; 50/60 Hz gibi yüksek olanlar önce (arayüz titremesin)
+        val fits = same.filter { m -> (1..3).any { k -> abs(m.refreshRate - fps * k) < 0.05f } }
+            .sortedWith(compareBy({ if (it.refreshRate >= 47f) 0 else 1 }, { it.refreshRate }))
+        val m = fits.firstOrNull() ?: return
+        if (m.modeId == cur.modeId) return
+        val lp = window.attributes
+        if (lp.preferredDisplayModeId == m.modeId) return
+        lp.preferredDisplayModeId = m.modeId
+        window.attributes = lp
+        setStatus("Ekran: ${"%.3f".format(m.refreshRate).trimEnd('0').trimEnd('.', ',')} Hz")
+        h.removeCallbacks(clearStatus); h.postDelayed(clearStatus, 2500)
     }
 
     private fun applyAspect() {
@@ -154,6 +247,7 @@ class PlayerActivity : Activity() {
             else { a.add(u to null); a.add(u to MimeTypes.APPLICATION_M3U8) }
         }
         attempts = a; attempt = 0; cycles = 0; started = false; reconnects = 0
+        afrFps = 0f; frameCount = 0
         showOsd()
         startAttempt(if (first && !live) startMs else 0)
     }
@@ -244,6 +338,14 @@ class PlayerActivity : Activity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
         val k = e.keyCode
+        // Uyku uyarısı gösterilirken herhangi bir tuş zamanlayıcıyı iptal eder
+        if (sleepWarned && sleepAt > 0) {
+            sleepAt = 0; sleepWarned = false
+            setStatus("😴 Uyku zamanlayıcısı iptal edildi")
+            h.removeCallbacks(clearStatus); h.postDelayed(clearStatus, 2500)
+            return true
+        }
+        if (k == KeyEvent.KEYCODE_PROG_YELLOW) { cycleSleep(); return true }
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
             if (e.repeatCount == 1) { cycleAspect(); return true }
             if (e.repeatCount > 1) return true
@@ -276,6 +378,7 @@ class PlayerActivity : Activity() {
         if (done) return
         done = true
         val r = JSONObject().put("url", list[idx].url).put("kind", if (live) "live" else "vod").put("aspect", aspect)
+            .put("sleepAt", sleepAt).put("played", (System.currentTimeMillis() - openedAt) / 1000).put("end", endReason)
         if (!live && ::player.isInitialized) {
             r.put("pos", player.currentPosition / 1000.0)
             val dur = player.duration
@@ -283,6 +386,16 @@ class PlayerActivity : Activity() {
         }
         setResult(RESULT_OK, Intent().putExtra("result", r.toString()))
         finish()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        MainActivity.top = WeakReference(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (MainActivity.top?.get() === this) MainActivity.top = null
     }
 
     override fun onStop() {

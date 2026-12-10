@@ -160,7 +160,7 @@
     const lines = [d.plot || d.description, d.genre && 'Tür: ' + d.genre, d.duration && 'Süre: ' + d.duration,
       d.director && 'Yönetmen: ' + d.director, (d.cast || d.actors) && 'Oyuncular: ' + (d.cast || d.actors),
       d.releasedate && 'Yayın: ' + d.releasedate].filter(Boolean);
-    info.replaceChildren(...(lines.length ? lines.map((l) => el('p', {}, l)) : []));
+    info.replaceChildren(App.tmdb.box('movie', m, d.tmdb_id || d.tmdb || m.tmdb, lines.map((l) => el('p', {}, l))));
   }
 
   /** Dizinin bölümleri, sıralı ve her biri bir sonrakini bilerek. */
@@ -177,7 +177,7 @@
     App.modal.open(el('div', { class: 'm-head' }, s.poster && el('img', { src: s.poster, alt: '', referrerPolicy: 'no-referrer' }),
       el('div', { class: 'm-info' }, el('h2', {}, s.name),
         el('p', { class: 'muted' }, [s.group, s.year, s.rating && s.rating !== '0' && '★ ' + s.rating].filter(Boolean).join(' · ')),
-        !kidsNow() && el('div', { class: 'm-actions' }, favBtn(s)), s.plot && el('p', {}, s.plot))), body);
+        !kidsNow() && el('div', { class: 'm-actions' }, favBtn(s)), App.tmdb.box('tv', s, s.tmdb, s.plot ? [el('p', {}, s.plot)] : []))), body);
     let eps;
     try { eps = await episodes(s); }
     catch (e) { body.replaceChildren(el('p', {}, 'Bölümler yüklenemedi: ' + e.message)); return; }

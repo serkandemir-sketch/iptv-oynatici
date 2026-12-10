@@ -5,11 +5,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.Application
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -21,6 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import org.json.JSONObject
+import java.lang.ref.WeakReference
 
 /** Ana ekran: masaüstündeki arayüzün aynısı (WebView), TV kumandasıyla kullanılacak şekilde. */
 class MainActivity : Activity() {
@@ -31,6 +34,9 @@ class MainActivity : Activity() {
         private var bgAt = 0L
         private var hooked = false
         private var relock = false
+        /** Öndeki ekran (ana ekran veya oynatıcı): telefondan gelen kumanda tuşları buna gider. */
+        @JvmStatic var top: WeakReference<Activity>? = null
+        private const val VOICE = 2
     }
     private lateinit var web: WebView
     private lateinit var server: LocalServer
@@ -56,7 +62,7 @@ class MainActivity : Activity() {
             })
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        server = LocalServer(assets, BuildConfig.VERSION_NAME) { json -> importBackup(json) }
+        server = LocalServer(assets, BuildConfig.VERSION_NAME, { json -> importBackup(json) }, { o -> remote(o) })
         val port = server.start(38517)
         updater = Updater(this) { js -> runOnUiThread { web.evaluateJavascript(js, null) } }
 
@@ -126,6 +132,50 @@ class MainActivity : Activity() {
         return true
     }
 
+    /** Telefondaki kumanda sayfasından: yazı (arama kutusuna) veya kumanda tuşu. */
+    private fun remote(o: JSONObject): Boolean {
+        if (o.has("text")) {
+            val js = "App.tv && App.tv.remoteText && App.tv.remoteText(${JSONObject.quote(o.optString("text"))}, ${o.optBoolean("done")})"
+            runOnUiThread { if (!isDestroyed) web.evaluateJavascript(js, null) }
+            return true
+        }
+        val key = o.optString("key")
+        val am = getSystemService(AUDIO_SERVICE) as AudioManager
+        when (key) {
+            "volup" -> { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); return true }
+            "voldown" -> { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return true }
+            "mute" -> {
+                if (Build.VERSION.SDK_INT >= 23) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
+                return true
+            }
+            "home" -> {
+                runOnUiThread { try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
+                return true
+            }
+        }
+        val code = when (key) {
+            "up" -> KeyEvent.KEYCODE_DPAD_UP; "down" -> KeyEvent.KEYCODE_DPAD_DOWN
+            "left" -> KeyEvent.KEYCODE_DPAD_LEFT; "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
+            "ok" -> KeyEvent.KEYCODE_DPAD_CENTER; "back" -> KeyEvent.KEYCODE_BACK
+            "menu" -> KeyEvent.KEYCODE_MENU; "playpause" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            "info" -> KeyEvent.KEYCODE_INFO
+            else -> return false
+        }
+        val a = top?.get() ?: return false
+        a.runOnUiThread {
+            if (a.isFinishing) return@runOnUiThread
+            a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        }
+        return true
+    }
+
+    private fun voiceIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ne izlemek istersiniz?")
+        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+
     inner class Bridge {
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun pairInfo(): String = JSONObject().put("ip", server.lanAddress()).put("port", server.port).put("pin", server.pin).toString()
@@ -141,12 +191,35 @@ class MainActivity : Activity() {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
         }
         @JavascriptInterface fun exitApp() = runOnUiThread { finish() }
+        @JavascriptInterface fun remoteInfo(): String = JSONObject().put("ip", server.lanAddress()).put("port", server.port).put("token", server.token).toString()
+        @JavascriptInterface fun hasVoice(): Boolean = try { voiceIntent().resolveActivity(packageManager) != null } catch (_: Exception) { false }
+        /** Kumandanın mikrofonuyla arama (Google'ın konuşma tanıma ekranı). Sonuç App.tv.voiceText'e gelir. */
+        @JavascriptInterface fun voice(): Boolean {
+            if (!hasVoice()) return false
+            runOnUiThread {
+                @Suppress("DEPRECATION")
+                try { startActivityForResult(voiceIntent(), VOICE) } catch (_: Exception) { web.evaluateJavascript("App.tv && App.tv.voiceText && App.tv.voiceText(null)", null) }
+            }
+            return true
+        }
+        /** Fragman gibi dış bağlantılar (YouTube uygulamasında açılır). */
+        @JavascriptInterface fun openUrl(url: String) = runOnUiThread {
+            if (!url.startsWith("https://")) return@runOnUiThread
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            catch (_: Exception) { Toast.makeText(this@MainActivity, "Bu bağlantıyı açacak uygulama yok", Toast.LENGTH_LONG).show() }
+        }
         @JavascriptInterface fun toast(msg: String) = runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VOICE) {
+            val t = if (resultCode == RESULT_OK) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
+            web.evaluateJavascript("App.tv && App.tv.voiceText && App.tv.voiceText(${if (t == null) "null" else JSONObject.quote(t)})", null)
+            web.requestFocus()
+            return
+        }
         val r = data?.getStringExtra("result") ?: return
         web.evaluateJavascript("App.tv && App.tv.nativeDone(${JSONObject.quote(r)})", null)
         web.requestFocus()
@@ -163,13 +236,25 @@ class MainActivity : Activity() {
             return true
         }
         if (e.keyCode == KeyEvent.KEYCODE_BACK) return true
+        // Kumandadaki arama / mikrofon tuşu (TV iletirse): sesli arama
+        if (e.keyCode == KeyEvent.KEYCODE_SEARCH || e.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST) {
+            if (e.action == KeyEvent.ACTION_UP) web.evaluateJavascript("App.tv && App.tv.voice && App.tv.voice()", null)
+            return true
+        }
         return super.dispatchKeyEvent(e)
     }
 
     override fun onResume() {
         super.onResume()
+        top = WeakReference(this)
         updater.onResume()
+        web.evaluateJavascript("window.App && App.tv && App.tv.resumed && App.tv.resumed()", null)
         if (relock) { relock = false; web.evaluateJavascript("window.App && App.tv && App.tv.relock && App.tv.relock()", null) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (top?.get() === this) top = null
     }
 
     override fun onDestroy() {

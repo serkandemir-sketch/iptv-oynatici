@@ -16,6 +16,8 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Tam TV rehberi** | XMLTV (`.xml` / `.xml.gz`) desteği. Listenin rehber adresi otomatik bulunur. Zaman çizelgeli rehber ızgarası, kanal listesinde "şimdi ne var" bilgisi, program ilerleme çubuğu. |
 | **Canlı TV kaydı** | ⏺ düğmesiyle (veya `R` tuşuyla) izlediğiniz yayını kaydedin. Rehberden **zamanlı kayıt** ve **tekrarlayan kayıt** (her bölüm, her gün, hafta içi, her hafta) ayarlayabilirsiniz. |
 | **Görüntü oranı** | Otomatik, ekranı doldur, uzat, 16:9, 4:3. Bilgisayarda ▭ düğmesi veya `Z`; TV'de oynatırken OK'a basılı tutun. |
+| **Uyku zamanlayıcısı** | 15 dakika ile 2 saat arası; süre dolunca yayın kapanır. Bilgisayarda 🌙 düğmesi, TV'de 🌙 düğmesi veya yayındayken sarı tuş. |
+| **Film ve dizi bilgileri** | Ücretsiz TMDB anahtarıyla Türkçe özet, puan, türler, oyuncular ve fragman. |
 | **Spor merkezi ve canlı skorlar** | Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, Serie A, Bundesliga, NBA ve diğerleri. Canlı maçlar her dakika yenilenir. Maça tıklayınca rehberde o maçı yayınlayan kanallar aranır. |
 | **Sınırsız film ve dizi** | Afişli film ve dizi bölümleri, kategoriler, arama, sezon/bölüm listesi, **kaldığın yerden devam**, sıradaki bölüme geçiş. |
 | **Film ve dizi indirme** | ⬇ ile indirin, **İndirilenler** bölümünden internetsiz izleyin veya bilgisayarınıza dosya olarak kaydedin. |
@@ -73,6 +75,12 @@ Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
 5. **İzlemeye devam et:** Filmler ve Diziler sayfalarının üstünde yarım kalanlar durur; tek basışta kaldığınız yerden
    devam edersiniz. Dizide bölüm bitince sıradaki bölüm hazır bekler.
    - Program 2 dakikadan uzun süre arka planda kalırsa (Ev tuşu, TV bekleme) profil yeniden sorulur.
+6. **Çocuk ekran süresi:** MİMİ'de **Ayarlar → Profiller** bölümünden günlük izleme süresi ve yatma saati seçilir.
+   Süre dolunca çocuk profilinde yayın kapanır ve "Bugünlük bu kadar" ekranı çıkar; MİMİ PIN'iyle 30 dakika ek süre verilebilir.
+7. **Telefondan yazma ve kumanda:** **Ayarlar → TV uygulaması → 📱 Telefondan kumanda** (veya ekran klavyesindeki 📱)
+   ile çıkan QR kodu telefonla okutun. Telefonda yazdığınız TV'deki arama kutusuna geçer; sayfada kumanda tuşları da vardır.
+8. **Sesli arama:** arama kutularının yanındaki 🎤 düğmesi veya kumandanın arama tuşu (TV'de Google konuşma tanıma gerekir).
+9. **Otomatik kare hızı:** **Ayarlar → Oynatma** bölümünden açılırsa TV ekranı yayının kare hızına (25/50/60) geçer.
 
 Yayınlar Android'in kendi oynatıcısıyla (donanım çözücüsü) oynatılır. Uygulama yeni sürümleri
 kendiliğinden bulur ve "Şimdi yükle" ile günceller. Ekran boş kalırsa Play Store'dan
@@ -148,7 +156,10 @@ js/sources.js     M3U ve Xtream Codes
 js/epg.js         TV rehberi (XMLTV) okuyucu
 js/player.js      Oynatıcı ve kayıt
 js/live.js        Canlı TV kanal listesi
-js/profiles.js    TV profilleri (MİMİ / ÇOCUK) ve PIN
+js/profiles.js    TV profilleri (MİMİ / ÇOCUK), PIN ve çocuk ekran süresi
+js/sleep.js       Uyku zamanlayıcısı
+js/tmdb.js        Film ve dizi bilgileri (TMDB)
+remote.html       Telefondan yazma ve kumanda sayfası (TV uygulaması sunar)
 js/guide.js       Rehber ızgarası
 js/vod.js         Filmler ve diziler
 js/sports.js      Spor merkezi
@@ -157,7 +168,7 @@ js/reminders.js   Hatırlatıcılar ve zamanlı kayıt
 js/themes.js      Temalar
 js/settings.js    Ayarlar
 js/app.js         Başlangıç
-js/lib/           hls.js ve mpegts.js (Apache 2.0)
+js/lib/           hls.js ve mpegts.js (Apache 2.0), qrcode-generator (MIT)
 server.js         Yerel sunucu (ek paket gerektirmez)
 desktop/          Windows masaüstü uygulaması (Electron) ve otomatik güncelleme
 scripts/          Derleme öncesi FFmpeg denetimi

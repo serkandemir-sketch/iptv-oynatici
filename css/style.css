@@ -451,3 +451,39 @@ html.kids body[data-view=live] #view-live { grid-template-columns: minmax(0, 1fr
 html.kids #railTheme { display: flex; }
 button.line.pick { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; text-align: left; cursor: pointer; font: inherit; padding: 10px 8px; border-radius: 8px; }
 button.line.pick:hover, button.line.pick:focus { background: var(--active); }
+
+/* ---------- 2.6.0: telefondan yazma, sesli arama, uyku zamanlayıcısı, çocuk süresi, TMDB ---------- */
+.kb-top { position: relative; }
+.kb-extra { position: absolute; top: -6px; right: 0; display: flex; gap: 8px; }
+.kb-extra button { height: 40px; padding: 0 14px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; font-family: inherit; }
+.kb-extra button.on { background: var(--active); }
+.tvkb .kb-extra button:focus { outline: 3px solid #fff !important; background: var(--accent); color: #fff; }
+.kb-phone { padding: 4px 0 8px; }
+.phone-box { display: flex; gap: 24px; align-items: center; }
+.phone-box b { font-size: 18px; }
+.phone-box code { display: block; word-break: break-all; background: var(--bg); padding: 6px 10px; border-radius: 8px; margin-top: 6px; }
+.qr { flex: 0 0 220px; width: 220px; height: 220px; background: #fff; border-radius: 12px; padding: 6px; display: flex; align-items: center; justify-content: center; color: #000; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.voice-btn { flex: 0 0 auto; }
+.sleep-opts { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.sleep-opts .btn { min-width: 90px; }
+#liveSleep.on, #btnSleep.on { background: var(--active); color: var(--text); }
+html.kids #liveSleep { display: none !important; }
+html.kids #liveSearch:not(:placeholder-shown) { display: block !important; } /* sesle aranınca görünsün */
+.pf-limit .pf-cat { width: 150px; height: 150px; animation: pfnod 3s ease-in-out infinite; }
+@keyframes pfnod { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.pf-limit .pf-links button { font-size: 20px; border-color: var(--line); color: var(--text); }
+.tiny { font-size: 11px; margin: 6px 0 0; }
+.tmdb { position: relative; margin-top: 10px; }
+.tmdb-bg { height: 140px; border-radius: 10px; background-size: cover; background-position: center 25%; margin-bottom: 10px; opacity: .85; }
+.tmdb-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.tmdb-head b { display: block; font-size: 16px; }
+.tmdb-ov { line-height: 1.5; }
+.tmdb-cast { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; }
+.tmdb-p { flex: 0 0 84px; text-align: center; font-size: 12px; }
+.tmdb-p img, .tmdb-ph { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 4px; background: var(--line); }
+.tmdb-ph { display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--muted); }
+.tmdb-p b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tmdb-p small { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trailer { position: relative; width: min(880px, 80vw); aspect-ratio: 16 / 9; }
+.trailer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 10px; background: #000; }

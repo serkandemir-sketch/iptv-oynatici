@@ -93,11 +93,11 @@
     /* ---------- Kanal listesi ve rehber ---------- */
     filter() {
       const kids = App.profile && App.profile.kids; // çocuk profili: yalnızca seçilen çocuk kanalları
-      const q = kids ? '' : App.norm(search.value), g = kids ? ALL : this.group;
+      const q = App.norm(search.value), g = kids ? ALL : this.group;
       let src = kids ? App.profile.list() : App.sources.data.live;
       if (g === HIST) src = App.prefs.get('history', []).map((u) => this.byUrl(u)).filter(Boolean);
       const folder = g.startsWith('folder:') && new Set(App.manage.folderItems(g.slice(7)));
-      this.items = kids ? src.slice() : src.filter((c) => App.lock.visible(c) && (folder || App.manage.visible(c)) &&
+      this.items = kids ? src.filter((c) => !q || App.norm(c.name).includes(q)) : src.filter((c) => App.lock.visible(c) && (folder || App.manage.visible(c)) &&
         (g === ALL || g === HIST || (folder ? folder.has(c) : g === FAV ? App.favs.has(c) : c.group === g)) &&
         (!q || App.norm(c.name).includes(q)));
       hasEpg = this.items.some((c) => App.epg.progs(c).length);

@@ -34,9 +34,12 @@ class LocalServer(
     private val assets: AssetManager,
     private val appVersion: String,
     private val onImport: (String) -> Boolean,
+    private val onRemote: (JSONObject) -> Boolean = { false },
 ) {
     var port = 0; private set
     val pin: String = (1000..9999).random().toString()
+    /** Telefondan kumanda sayfasının anahtarı (TV'deki QR kodda bulunur, program her açılışta yenilenir). */
+    val token: String = (1..16).map { "abcdefghijkmnpqrstuvwxyz23456789".random() }.joinToString("")
     /** Programda henüz liste yokken aktarım PIN'siz kabul edilir (ilk kurulumda hiçbir şey yazmak gerekmesin). */
     @Volatile var openImport = false
     private val pool = Executors.newCachedThreadPool()
@@ -151,6 +154,14 @@ class LocalServer(
             if (!openImport && r.query["pin"] != pin) return json(out, 403, JSONObject().put("error", "PIN yanlış. TV ekranındaki PIN'i girin (TV'de Ayarlar → TV uygulaması)."))
             val ok = onImport(String(r.body, Charsets.UTF_8))
             return json(out, if (ok) 200 else 400, JSONObject().put("ok", ok))
+        }
+        // Telefondan yazma ve kumanda: aynı ağdan, yalnızca QR koddaki anahtarla
+        if (r.path == "/remote" || r.path == "/remote.html") return if (r.query["k"] == token) static("/remote.html", out) else text(out, 403, "QR kodu TV'den yeniden okutun.")
+        if (r.path == "/css/mimi.svg") return static(r.path, out)
+        if (r.path == "/api/remote" && r.method == "POST") {
+            if (r.query["k"] != token) return json(out, 403, JSONObject().put("error", "anahtar"))
+            val o = try { JSONObject(String(r.body, Charsets.UTF_8)) } catch (_: Exception) { return json(out, 400, JSONObject().put("ok", false)) }
+            return json(out, 200, JSONObject().put("ok", onRemote(o)))
         }
         if (!r.remote.isLoopbackAddress) return text(out, 403, "Yasak")
         when (r.path) {

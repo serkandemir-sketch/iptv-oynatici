@@ -159,6 +159,57 @@
     draw();
   };
 
+  /* ---------- Çocuk ekran süresi: günlük süre ve yatma saati ---------- */
+  const hm = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const today = () => new Date().toLocaleDateString('sv'); // YYYY-AA-GG
+  const KT = (P.time = {
+    limits() { return { daily: 0, bed: '', wake: '07:00', ...App.prefs.get('kidsLimit', {}) }; },
+    usage() { const u = App.prefs.get('kidsUsage', {}); return u.day === today() ? u : { day: today(), sec: 0, extra: u.extra || 0 }; },
+    add(sec) { if (!(sec > 0)) return; const u = this.usage(); u.sec = Math.round(u.sec + sec); App.prefs.set('kidsUsage', u); },
+    extend(min) { const u = this.usage(); u.extra = Date.now() + min * 60e3; App.prefs.set('kidsUsage', u); },
+    inBed(d = new Date()) {
+      const L = this.limits(); if (!L.bed) return false;
+      const m = d.getHours() * 60 + d.getMinutes(), b = hm(L.bed), w = hm(L.wake);
+      return b > w ? m >= b || m < w : m >= b && m < w;
+    },
+    /** Şu an kilitli mi? 'bed' (yatma saati), 'daily' (günlük süre doldu) veya null. */
+    reason(now = Date.now()) {
+      const L = this.limits(), u = this.usage();
+      if (now < (u.extra || 0)) return null;
+      if (this.inBed(new Date(now))) return 'bed';
+      if (L.daily > 0 && u.sec >= L.daily * 60) return 'daily';
+      return null;
+    },
+    /** Kalan saniye (sınır yoksa Infinity). */
+    left(now = Date.now()) {
+      const L = this.limits(), u = this.usage();
+      if (this.reason(now)) return 0;
+      const c = [];
+      if (L.daily > 0) c.push(L.daily * 60 - u.sec);
+      if (L.bed) {
+        const d = new Date(now); d.setHours(0, 0, 0, 0);
+        let b = d.getTime() + hm(L.bed) * 60e3; if (b <= now) b += 864e5;
+        c.push((b - now) / 1000);
+      }
+      if (!c.length) return Infinity;
+      return Math.max(Math.min(...c), ((u.extra || 0) - now) / 1000, 0);
+    },
+  });
+  const limitPanel = () => {
+    const L = KT.limits();
+    const save = (k, v) => { App.prefs.set('kidsLimit', { ...KT.limits(), [k]: v }); };
+    const sel = (k, opts) => { const s = el('select', {}, ...opts.map(([v, n]) => new Option(n, v))); s.value = String(L[k]); s.onchange = () => save(k, k === 'daily' ? +s.value : s.value); return s; };
+    const times = (a, b) => { const o = []; for (let m = a; m <= b; m += 30) o.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return o; };
+    const used = Math.round(KT.usage().sec / 60);
+    return [el('h3', {}, '⏰ Çocuk ekran süresi'),
+      el('div', { class: 'form' },
+        el('label', {}, 'Günlük izleme süresi', sel('daily', [[0, 'Sınırsız'], [30, '30 dakika'], [45, '45 dakika'], [60, '1 saat'], [90, '1,5 saat'], [120, '2 saat'], [180, '3 saat'], [240, '4 saat']])),
+        el('label', {}, 'Yatma saati', sel('bed', [['', 'Yok'], ...times(18 * 60, 23 * 60).map((t) => [t, t])])),
+        el('label', {}, 'Kalkış saati', sel('wake', times(5 * 60, 10 * 60).map((t) => [t, t])))),
+      el('p', { class: 'muted small' }, 'Süre dolunca veya yatma saatinde çocuk profilinde yayın kapanır ve sevimli bir "Bugünlük bu kadar" ekranı çıkar. MİMİ PIN\'iyle 30 dakika ek süre verilebilir.' +
+        (TV ? ` Bugün izlenen: ${used} dakika.` : ''))];
+  };
+
   /** Ayarlar sayfasındaki bölüm. */
   P.panel = () => {
     const n = P.list().length;
@@ -172,6 +223,7 @@
         el('div', { class: 'row-text' }, el('b', {}, `${k === 'movie' ? '🎬 Çocuk film' : '🎞️ Çocuk dizi'} kategorileri: ${P.vodGroups(k).size} (${P.vodItems(k).length} ${k === 'movie' ? 'film' : 'dizi'})`),
           el('small', {}, P.vodManual(k) ? 'Elle seçildi.' : 'Çocuk, animasyon, çizgi film gibi kategoriler kendiliğinden seçildi.')),
         el('button', { class: 'btn', onclick: () => P.pickVod(k) }, 'Kategorileri seç'))),
+      ...limitPanel(),
       TV && el('div', { class: 'm-actions' },
         el('button', { class: 'btn', onclick: () => P.show('verify') }, '🔑 MİMİ PIN\'ini değiştir'),
         el('button', { class: 'btn', onclick: () => P.show('pick') }, '👤 Profil değiştir')),
@@ -205,6 +257,7 @@
     new: ['🔑 Yeni PIN', '4 haneli yeni bir PIN girin'],
     confirm: ['🔑 Yeni PIN', 'Yeni PIN\'i tekrar girin'],
     math: ['🧮 PIN\'i unuttum', 'Yeni PIN belirlemek için bu işlemi çözün'],
+    extend: ['⏰ Ek süre', '30 dakika daha için MİMİ PIN\'ini girin'],
   };
 
   function render() {
@@ -216,6 +269,15 @@
         el('div', { class: 'pf-tiles' },
           tile('mimi', '👨‍👩‍👧', 'MİMİ', '🔒 PIN ile'),
           tile('kids', '🧸', 'ÇOCUK', 'Çizgi film ve çocuk kanalları'))));
+    } else if (mode === 'limit') {
+      const bed = KT.reason() === 'bed';
+      ov.replaceChildren(el('div', { class: 'pf-box pf-limit' },
+        el('img', { class: 'pf-cat', src: 'css/mimi.svg', alt: '' }),
+        el('h1', {}, bed ? '🌙 Uyku vakti!' : '⏰ Bugünlük bu kadar!'),
+        el('p', { class: 'pf-sub' }, bed ? `İyi geceler 😺 Sabah ${KT.limits().wake}'den sonra yine görüşürüz.` : 'Bugünkü izleme süren doldu. Yarın yine görüşürüz 😺'),
+        el('div', { class: 'pf-links' },
+          el('button', { 'data-k': 'extend' }, '⏰ 30 dakika daha (MİMİ PIN)'),
+          el('button', { 'data-k': 'switch' }, '👤 Profil değiştir'))));
     } else {
       const [t, sub] = TITLES[mode];
       const len = mode === 'math' ? 0 : 4;
@@ -232,10 +294,10 @@
         el('div', { class: 'pf-pad' }, ...keys.map((k) => el('button', { 'data-k': k, class: k === '✓' && (len ? buf.length < len : !buf) ? 'dim' : '' }, k))),
         el('div', { class: 'pf-links' },
           mode === 'enter' && el('button', { 'data-k': 'forgot' }, 'PIN\'imi unuttum'),
-          el('button', { 'data-k': 'back' }, after ? 'Vazgeç' : '‹ Profillere dön'))));
+          el('button', { 'data-k': 'back' }, after || mode === 'extend' ? 'Vazgeç' : '‹ Profillere dön'))));
     }
     const want = (prev && ov.querySelector(`[data-k="${prev}"], [data-p="${prev}"]`))
-      || (mode === 'pick' ? ov.querySelector(`[data-p="${App.prefs.get('profile', 'kids')}"]`) : ov.querySelector('[data-k="5"]'));
+      || (mode === 'pick' ? ov.querySelector(`[data-p="${App.prefs.get('profile', 'kids')}"]`) : mode === 'limit' ? ov.querySelector('[data-k="switch"]') : ov.querySelector('[data-k="5"]'));
     if (want) want.focus({ preventScroll: true });
   }
 
@@ -244,6 +306,11 @@
   async function submit() {
     if (Date.now() < waitUntil) { msg = `Çok fazla yanlış deneme. ${Math.ceil((waitUntil - Date.now()) / 1000)} sn bekleyin.`; buf = ''; return render(); }
     const v = buf; buf = '';
+    if (mode === 'extend') {
+      if (await pinOk(v)) { fails = 0; KT.extend(30); App.toast('⏰ 30 dakika ek süre verildi.'); return close(); }
+      if (++fails >= 5) { fails = 0; waitUntil = Date.now() + 30e3; return go(mode, 'Çok fazla yanlış deneme. 30 sn bekleyin.'); }
+      return go(mode, 'PIN yanlış, tekrar deneyin.');
+    }
     if (mode === 'enter' || mode === 'verify') {
       if (await pinOk(v)) {
         fails = 0;
@@ -273,8 +340,9 @@
 
   function press(k) {
     if (mode === 'pick') return;
+    if (mode === 'limit') { if (k === 'extend') { fails = 0; go('extend'); } else if (k === 'switch' || k === 'back') go('pick'); return; }
     const len = mode === 'math' ? 6 : 4;
-    if (k === 'back') { if (after) return close(); return go('pick'); }
+    if (k === 'back') { if (mode === 'extend') return go('limit'); if (after) return close(); return go('pick'); }
     if (k === 'forgot') { newMath(); return go('math'); }
     if (k === '⌫') { buf = buf.slice(0, -1); msg = ''; return render(); }
     if (k === '✓') { if (mode === 'math' ? buf : buf.length === 4) submit(); return; }
@@ -301,7 +369,40 @@
     if (!P.kids && pendingUpdate) { const u = pendingUpdate; pendingUpdate = null; setTimeout(() => upd(u), 800); }
     if (P.kids && !P.list().length && App.sources.data.live.length)
       App.toast('Çocuk profilinde henüz kanal yok. MİMİ profilinde Ayarlar → Profiller → Kanalları seç.', { timeout: 10000 });
+    if (P.kids) { warned5 = false; checkLimit(); }
   }
+
+  /* ---------- TV: çocuk ekran süresinin sayılması ---------- */
+  let warned5 = false, lastTick = Date.now();
+  /** Süre dolduysa "Bugünlük bu kadar" ekranını açar. */
+  function checkLimit() {
+    if (!P.kids || !ov.hidden || !KT.reason()) return false;
+    if (App.modal) App.modal.close();
+    if (App.tv.kbIsOpen && App.tv.kbIsOpen()) App.tv.back();
+    const ctx = document.querySelector('.ctx:not([hidden])'); if (ctx) ctx.hidden = true;
+    after = null; ov.hidden = false; go('limit');
+    return true;
+  }
+  // Çocuk profilinde program önündeyken geçen süre sayılır (oynatıcıdaki süreyi oynatıcı bildirir)
+  setInterval(() => {
+    const now = Date.now(), d = (now - lastTick) / 1000; lastTick = now;
+    if (!P.kids || !ov.hidden || App.tv.nativeOpen || document.visibilityState !== 'visible') return;
+    KT.add(Math.min(d, 30));
+    const left = KT.left();
+    if (left <= 300 && left > 0 && !warned5) { warned5 = true; App.toast(`⏳ ${Math.ceil(left / 60)} dakika sonra izleme süresi doluyor.`, { timeout: 15000 }); }
+    checkLimit();
+  }, 15000);
+  App.tv.addPlayExtra(() => {
+    if (!P.kids) return {};
+    const left = KT.left();
+    return Number.isFinite(left) ? { stopAt: Date.now() + Math.round(left * 1000), stopMsg: KT.inBed(new Date(Date.now() + left * 1000 + 1000)) ? '🌙 Uyku vakti yaklaştı: 1 dakika sonra yayın kapanacak' : '⏳ İzleme süresi 1 dakika sonra doluyor' } : {};
+  });
+  App.on('native-done', (r) => {
+    if (!P.kids) return;
+    KT.add(Math.min(+r.played || 0, 12 * 3600));
+    lastTick = Date.now();
+    checkLimit();
+  });
 
   /** Profil ekranını açar. m: 'pick' (profil seç) veya 'verify' (MİMİ'deyken PIN değiştir). */
   P.show = (m = 'pick') => {
@@ -313,7 +414,7 @@
   P.open = () => !ov.hidden;
   /** Kumandadaki Geri tuşu profil ekranındayken. false: uygulamadan çıkış sorulsun. */
   P.back = () => {
-    if (mode === 'pick') return false;
+    if (mode === 'pick' || mode === 'limit') return false;
     press('back'); return true;
   };
   // Program uzun süre arka planda kaldıktan sonra MİMİ'den çıkılır (Android tarafı çağırır)
@@ -363,7 +464,7 @@
     b.before(t);
   }
 
-  App.on('profile', () => { if (!App.live) return; App.live.refreshGroups(); App.live.filter(); App.live.syncRail(); App.live.drawInfo(); });
+  App.on('profile', () => { if (!App.live) return; $('#liveSearch').value = ''; App.live.refreshGroups(); App.live.filter(); App.live.syncRail(); App.live.drawInfo(); });
 
   // Hiç liste yoksa (ilk kurulum) profil sorulmaz: bilgisayardan aktarma ekranı açılır
   render();

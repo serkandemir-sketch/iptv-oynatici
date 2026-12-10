@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.5.0';
+  const VERSION = '2.6.0';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -106,6 +106,9 @@
           s.value = App.prefs.get('aspect', 'auto'); s.onchange = () => App.player.setAspect(s.value); return s;
         })()),
         el('label', {}, 'Xtream canlı yayın biçimi', fmt),
+        App.tv && App.tv.native && el('label', { class: 'chk full' }, el('input', { type: 'checkbox', checked: !!App.prefs.get('afr', false),
+          onchange: (e) => App.prefs.set('afr', e.target.checked) }),
+          'Otomatik kare hızı: TV ekranının yenileme hızını yayına uydurur (25/50 kare yayınlarda takılmayı önler; geçişte ekran 1-2 saniye kararabilir)'),
         el('label', {}, 'Sunucuya gönderilecek User-Agent', ua)));
   }
 
@@ -224,7 +227,7 @@
       el('p', {}, `MimiTV ${App.appVersion || VERSION} · Açık kaynak (MIT Lisansı).`),
       upd,
       el('p', { class: 'muted small' }, 'Bu program yalnızca bir oynatıcıdır ve içinde yayın bulunmaz. Yalnızca izleme hakkınız olan yayınları kullanın.'),
-      el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0), FFmpeg (GPL 3.0).'));
+      el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0), qrcode-generator (MIT), FFmpeg (GPL 3.0). Film bilgileri TMDB\'den alınır; bu ürün TMDB API\'sini kullanır ancak TMDB tarafından onaylanmamıştır.'));
   }
 
   function changelogPanel() {
@@ -239,7 +242,7 @@
     if (App.view.current !== 'settings') return;
     const y = $('#view-settings').scrollTop;
     $('#settings').replaceChildren(...[listsPanel(), epgPanel(), panel('Görünüm ve temalar', App.themes.panel()),
-      playbackPanel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
+      playbackPanel(), App.tmdb.panel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
     $('#view-settings').scrollTop = y;
   }
   function updateText(u) {
