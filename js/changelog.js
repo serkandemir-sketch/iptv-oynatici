@@ -1,6 +1,9 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.7.3', [
+    'Canlı yayın oynatıcısı 2.7.0\'daki hâline geri döndürüldü (2.7.1 ve 2.7.2\'deki oynatıcı değişiklikleri kaldırıldı)',
+  ]],
   ['2.7.2', [
     'Bilgisayarda HLS (.m3u8) kanallar (ör. CNN Türk, Habertürk) artık önce hls.js ile açılıyor: reklam aralarındaki çözünürlük değişimini donmadan geçiyor. Açılamazsa FFmpeg motoru devreye giriyor',
     'Görüntü hatasında oynatıcı çalışmayan yöntemlere geçip 0:00\'da donmuyor; çalışan yöntemle yeniden bağlanıyor',
