@@ -625,3 +625,8 @@ body[data-view=today] #view-today, body[data-view=radio] #view-radio, body[data-
 .night.done { background: #000; }
 .night.done .star, .night.done .nt-moon, .night.done .nt-cat { opacity: .15; }
 body.radio-on .toasts { bottom: 86px; }
+
+/* YouTube seçimi */
+.yt-pick { display: flex; flex-direction: column; gap: 10px; min-width: min(460px, 80vw); }
+.yt-pick .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 16px; text-align: left; white-space: normal; }
+.yt-pick small { opacity: .8; font-weight: 400; }

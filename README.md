@@ -21,6 +21,7 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Hava durumu** *(bilgisayar)* | Menüde anlık sıcaklık, tıklayınca 7 günlük tahmin; şehir seçilebilir. Veriler [Open-Meteo](https://open-meteo.com) (anahtar gerekmez). |
 | **İnternet radyosu** *(bilgisayar)* | [radio-browser.info](https://www.radio-browser.info) dizinindeki Türk ve dünya radyoları; arama, favoriler, son dinlenenler, uyku zamanlayıcısı. |
 | **Çocuk köşesi** *(bilgisayar)* | Hafıza oyunu, sayılar, harfler, renkler; Ninni ve masal modu (yıldızlı gece ekranı, ninni, yağmur/deniz sesi, Türkçe masallar, otomatik kapanma). |
+| **YouTube** | Sol menüdeki düğme TV'de YouTube uygulamasını açar; bilgisayarda YouTube'u MimiTV penceresinde veya tarayıcıda açar. Çocuk profilinde görünmez. |
 | **Film ve dizi bilgileri** | Ücretsiz TMDB anahtarıyla Türkçe özet, puan, türler, oyuncular ve fragman. |
 | **Spor merkezi ve canlı skorlar** | Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, Serie A, Bundesliga, NBA ve diğerleri. Canlı maçlar her dakika yenilenir. Maça tıklayınca rehberde o maçı yayınlayan kanallar aranır. |
 | **Sınırsız film ve dizi** | Afişli film ve dizi bölümleri, kategoriler, arama, sezon/bölüm listesi, **kaldığın yerden devam**, sıradaki bölüme geçiş. |
@@ -168,6 +169,7 @@ js/weather.js     Hava durumu (Open-Meteo)
 js/radio.js       İnternet radyosu (radio-browser.info)
 js/today.js       Bugün sayfası
 js/kidscorner.js  Çocuk köşesi: oyunlar, ninni ve masal
+js/youtube.js     YouTube kısayolu
 remote.html       Telefondan yazma ve kumanda sayfası (TV uygulaması sunar)
 js/guide.js       Rehber ızgarası
 js/vod.js         Filmler ve diziler

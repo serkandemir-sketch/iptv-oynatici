@@ -1,6 +1,11 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.7.4', [
+    '▶️ YouTube düğmesi (sol menü): TV\'de YouTube uygulamasını açar, geri tuşuyla MimiTV\'ye dönülür',
+    'Bilgisayarda YouTube, MimiTV\'nin kendi penceresinde veya isterseniz tarayıcınızda açılır',
+    'Çocuk profilinde YouTube düğmesi görünmez',
+  ]],
   ['2.7.3', [
     'Canlı yayın oynatıcısı 2.7.0\'daki hâline geri döndürüldü (2.7.1 ve 2.7.2\'deki oynatıcı değişiklikleri kaldırıldı)',
   ]],

@@ -40,6 +40,11 @@ function start() {
   setupUpdater();
 }
 
+let ytWin = null;
+const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+const YT_HOST = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i;
+const GOOGLE_HOST = /(^|\.)(google\.com|google\.com\.tr|gstatic\.com|googleusercontent\.com|ggpht\.com|ytimg\.com|googlevideo\.com)$/i;
+
 function createWindow() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
@@ -55,9 +60,32 @@ function createWindow() {
   win.loadURL(`http://127.0.0.1:${PORT}/`);
 
   // Dış bağlantılar varsayılan tarayıcıda açılsın; uygulama başka bir siteye gitmesin.
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // YouTube düğmesi: MimiTV'nin kendi penceresinde (çerezler kalıcı, giriş bir kez yapılır)
+    if (frameName === 'mimi-youtube' && YT_HOST.test(hostOf(url))) {
+      if (ytWin && !ytWin.isDestroyed()) { ytWin.show(); ytWin.focus(); return { action: 'deny' }; }
+      return { action: 'allow', overrideBrowserWindowOptions: {
+        width: 1280, height: 800, minWidth: 400, minHeight: 300, title: 'YouTube · MimiTV', backgroundColor: '#0f0f0f',
+        icon: path.join(ROOT, 'build', 'icon.png'), autoHideMenuBar: true,
+        webPreferences: { partition: 'persist:youtube', contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    }
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+  win.webContents.on('did-create-window', (child) => {
+    ytWin = child;
+    child.once('ready-to-show', () => child.maximize());
+    const wc = child.webContents;
+    // YouTube ve Google girişi pencerede kalır; başka siteler varsayılan tarayıcıda açılır
+    const keep = (u) => /^https:\/\//i.test(u) && (YT_HOST.test(hostOf(u)) || GOOGLE_HOST.test(hostOf(u)));
+    wc.setWindowOpenHandler(({ url }) => { if (keep(url)) wc.loadURL(url); else if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+    wc.on('will-navigate', (e, u) => { if (!keep(u)) { e.preventDefault(); if (/^https?:\/\//i.test(u)) shell.openExternal(u); } });
+    wc.session.setPermissionRequestHandler((_wc, perm, cb) => cb(['fullscreen', 'clipboard-sanitized-write'].includes(perm)));
+    wc.on('before-input-event', (e, input) => {
+      if (input.type === 'keyDown' && input.key === 'F11') { child.setFullScreen(!child.isFullScreen()); e.preventDefault(); }
+      if (input.type === 'keyDown' && (input.key === 'BrowserBack' || (input.alt && input.key === 'ArrowLeft'))) { if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); }
+    });
+    child.on('closed', () => { if (ytWin === child) ytWin = null; });
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(`http://127.0.0.1:${PORT}/`)) { e.preventDefault(); shell.openExternal(url); }

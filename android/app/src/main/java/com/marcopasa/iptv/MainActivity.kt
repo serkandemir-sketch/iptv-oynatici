@@ -28,6 +28,8 @@ import java.lang.ref.WeakReference
 /** Ana ekran: masaüstündeki arayüzün aynısı (WebView), TV kumandasıyla kullanılacak şekilde. */
 class MainActivity : Activity() {
     companion object {
+        /** openApp ile açılmasına izin verilen uygulamalar (manifest <queries> ile aynı). */
+        private val OPENABLE = setOf("com.google.android.youtube.tv", "com.google.android.youtube")
         private var renderCrashes = 0
         // Program arka plana atılıp (Ev tuşu, TV bekleme) 2 dakikadan uzun süre sonra dönülürse profil seçimi yeniden istenir
         private var started = 0
@@ -217,6 +219,13 @@ class MainActivity : Activity() {
             if (!url.startsWith("https://")) return@runOnUiThread
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
             catch (_: Exception) { Toast.makeText(this@MainActivity, "Bu bağlantıyı açacak uygulama yok", Toast.LENGTH_LONG).show() }
+        }
+        /** Başka bir uygulamayı (ör. YouTube) açar; kurulu değilse false döner. */
+        @JavascriptInterface fun openApp(pkg: String): Boolean {
+            if (pkg !in OPENABLE) return false
+            val i = packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: packageManager.getLaunchIntentForPackage(pkg) ?: return false
+            runOnUiThread { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { Toast.makeText(this@MainActivity, "Uygulama açılamadı", Toast.LENGTH_LONG).show() } }
+            return true
         }
         @JavascriptInterface fun toast(msg: String) = runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
     }
