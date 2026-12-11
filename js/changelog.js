@@ -1,6 +1,14 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.7.0', [
+    'Yeni (şimdilik yalnız bilgisayarda; TV\'ye sonra gelecek):',
+    '🏠 Bugün sayfası: saat, hava durumu, izlemeye devam et, son kanallar, bugünkü maçlar, hatırlatıcılar ve radyolar tek ekranda. İsterseniz program bu sayfayla açılır',
+    '🌤️ Hava durumu: menünün üstünde anlık sıcaklık; tıklayınca 7 günlük tahmin. Şehir "📍 Şehri değiştir" ile seçilir (anahtar gerekmez)',
+    '📻 İnternet radyosu: binlerce Türk ve dünya radyosu, arama, favoriler, son dinlenenler. Radyo, sayfalar arasında gezerken çalmaya devam eder; uyku zamanlayıcısı radyoyu da kapatır',
+    '🧸 Çocuk köşesi: hafıza oyunu, sayılar, harfler ve renkler (sesli anlatımlı, yıldız ödüllü)',
+    '🌙 Ninni ve masal: yıldızlı gece ekranı, ninni müziği, yağmur ve deniz sesi, uyku radyosu, Türkçe masallar; seçilen sürede ses yavaşça kısılıp kapanır',
+  ]],
   ['2.6.1', [
     'Telefondan kumanda: QR kod artık bir kez okutulur, MimiTV yeniden açılınca değişmez',
     'Telefondaki kumanda sayfası ana ekrana eklenebilir; kendi simgesiyle uygulama gibi açılır',

@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.6.1';
+  const VERSION = '2.7.0';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -227,7 +227,7 @@
       el('p', {}, `MimiTV ${App.appVersion || VERSION} · Açık kaynak (MIT Lisansı).`),
       upd,
       el('p', { class: 'muted small' }, 'Bu program yalnızca bir oynatıcıdır ve içinde yayın bulunmaz. Yalnızca izleme hakkınız olan yayınları kullanın.'),
-      el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0), qrcode-generator (MIT), FFmpeg (GPL 3.0). Film bilgileri TMDB\'den alınır; bu ürün TMDB API\'sini kullanır ancak TMDB tarafından onaylanmamıştır.'));
+      el('p', { class: 'muted small' }, 'Kullanılan açık kaynak bileşenler: hls.js (Apache 2.0), mpegts.js (Apache 2.0), qrcode-generator (MIT), FFmpeg (GPL 3.0). Film bilgileri TMDB\'den alınır; bu ürün TMDB API\'sini kullanır ancak TMDB tarafından onaylanmamıştır. Hava durumu: Open-Meteo.com (CC BY 4.0). Radyo listesi: radio-browser.info topluluk dizini.'));
   }
 
   function changelogPanel() {

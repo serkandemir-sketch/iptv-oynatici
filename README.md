@@ -17,6 +17,10 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Canlı TV kaydı** | ⏺ düğmesiyle (veya `R` tuşuyla) izlediğiniz yayını kaydedin. Rehberden **zamanlı kayıt** ve **tekrarlayan kayıt** (her bölüm, her gün, hafta içi, her hafta) ayarlayabilirsiniz. |
 | **Görüntü oranı** | Otomatik, ekranı doldur, uzat, 16:9, 4:3. Bilgisayarda ▭ düğmesi veya `Z`; TV'de oynatırken OK'a basılı tutun. |
 | **Uyku zamanlayıcısı** | 15 dakika ile 2 saat arası; süre dolunca yayın kapanır. Bilgisayarda 🌙 düğmesi, TV'de 🌙 düğmesi veya yayındayken sarı tuş. |
+| **Bugün sayfası** *(bilgisayar)* | Saat, hava durumu, izlemeye devam et, son kanallar, bugünkü maçlar, hatırlatıcılar ve radyolar tek ekranda. |
+| **Hava durumu** *(bilgisayar)* | Menüde anlık sıcaklık, tıklayınca 7 günlük tahmin; şehir seçilebilir. Veriler [Open-Meteo](https://open-meteo.com) (anahtar gerekmez). |
+| **İnternet radyosu** *(bilgisayar)* | [radio-browser.info](https://www.radio-browser.info) dizinindeki Türk ve dünya radyoları; arama, favoriler, son dinlenenler, uyku zamanlayıcısı. |
+| **Çocuk köşesi** *(bilgisayar)* | Hafıza oyunu, sayılar, harfler, renkler; Ninni ve masal modu (yıldızlı gece ekranı, ninni, yağmur/deniz sesi, Türkçe masallar, otomatik kapanma). |
 | **Film ve dizi bilgileri** | Ücretsiz TMDB anahtarıyla Türkçe özet, puan, türler, oyuncular ve fragman. |
 | **Spor merkezi ve canlı skorlar** | Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, Serie A, Bundesliga, NBA ve diğerleri. Canlı maçlar her dakika yenilenir. Maça tıklayınca rehberde o maçı yayınlayan kanallar aranır. |
 | **Sınırsız film ve dizi** | Afişli film ve dizi bölümleri, kategoriler, arama, sezon/bölüm listesi, **kaldığın yerden devam**, sıradaki bölüme geçiş. |
@@ -160,6 +164,10 @@ js/live.js        Canlı TV kanal listesi
 js/profiles.js    TV profilleri (MİMİ / ÇOCUK), PIN ve çocuk ekran süresi
 js/sleep.js       Uyku zamanlayıcısı
 js/tmdb.js        Film ve dizi bilgileri (TMDB)
+js/weather.js     Hava durumu (Open-Meteo)
+js/radio.js       İnternet radyosu (radio-browser.info)
+js/today.js       Bugün sayfası
+js/kidscorner.js  Çocuk köşesi: oyunlar, ninni ve masal
 remote.html       Telefondan yazma ve kumanda sayfası (TV uygulaması sunar)
 js/guide.js       Rehber ızgarası
 js/vod.js         Filmler ve diziler

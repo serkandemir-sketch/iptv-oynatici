@@ -19,6 +19,25 @@
       if (loading) return;
       loading = true; $('#sportsStatus').textContent = 'Yükleniyor…';
       const off = +$('#sportsDay').value;
+      const res = await this.fetchDay(off).catch(() => []);
+      loading = false;
+      if (off === 0) this.last = res; // "Yayın bul" için bugünün maçları
+      this.render(res);
+      const live = res.some((l) => l.events.some((e) => e.status.type.state === 'in'));
+      const errs = res.filter((l) => l.error).length;
+      $('#sportsStatus').textContent = `${App.fmtTime(Date.now())} güncellendi` + (live ? ' · canlı maçlar her dakika yenilenir' : '') +
+        (errs === res.length && res.length ? ' · skor sunucusuna ulaşılamadı' : '');
+      clearTimeout(timer);
+      if (live && off === 0) timer = setTimeout(() => App.view.current === 'sports' && this.load(), 60000);
+    },
+    /** Bugünün maçları (Bugün paneli için; 10 dakikalık önbellek). */
+    async today() {
+      if (this.last && this.lastAt > Date.now() - 600e3) return this.last;
+      this.last = await this.fetchDay(0); this.lastAt = Date.now();
+      return this.last;
+    },
+    /** off günü (0: bugün) için açık liglerin maçları. */
+    async fetchDay(off) {
       const d = new Date(Date.now() + off * 864e5);
       const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
       const want = LEAGUES.filter((l) => this.enabled().includes(l[0]));
@@ -34,15 +53,8 @@
           return { id, name, logo: j.leagues && j.leagues[0] && j.leagues[0].logos && j.leagues[0].logos[0] && j.leagues[0].logos[0].href, events: j.events || [] };
         } catch { return { id, name, events: [], error: true }; }
       }));
-      loading = false;
-      if (off === 0) this.last = res; // "Yayın bul" için bugünün maçları
-      this.render(res);
-      const live = res.some((l) => l.events.some((e) => e.status.type.state === 'in'));
-      const errs = res.filter((l) => l.error).length;
-      $('#sportsStatus').textContent = `${App.fmtTime(Date.now())} güncellendi` + (live ? ' · canlı maçlar her dakika yenilenir' : '') +
-        (errs === res.length && res.length ? ' · skor sunucusuna ulaşılamadı' : '');
-      clearTimeout(timer);
-      if (live && off === 0) timer = setTimeout(() => App.view.current === 'sports' && this.load(), 60000);
+      if (off === 0) this.lastAt = Date.now();
+      return res;
     },
     render(leagues) {
       const box = $('#scores');

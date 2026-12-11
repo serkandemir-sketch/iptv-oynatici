@@ -34,6 +34,8 @@
       if (TV && A) { try { A.exitApp(); } catch {} return; }
       try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
       if (App.player.item) App.player.close();
+      if (App.radio && App.radio.current) App.radio.stop();
+      App.emit('sleep-fired');
       App.toast('😴 Uyku zamanlayıcısı doldu, yayın kapatıldı.', { timeout: 0 });
     },
   });
