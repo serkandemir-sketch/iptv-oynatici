@@ -41,7 +41,7 @@
 
   const P = (App.player = {
     video, item: null, attempts: [], idx: 0, started: false,
-    hls: null, mts: null, stallTimer: null, retries: 0, gen: 0, reconnectTimer: null,
+    hls: null, mts: null, stallTimer: null, retries: 0, gen: 0, reconnectTimer: null, holdTimer: null, holding: false, cushion: 4,
     log: [], probeType: '',
 
     note(msg) {
@@ -55,7 +55,7 @@
       if (App.recorder.active) App.recorder.stop('Yayın değiştiği için kayıt durduruldu ve kaydedildi.');
       this.destroy();
       const gen = ++this.gen;
-      this.item = item; this.started = false; this.retries = 0; this.probeType = ''; this.log = [];
+      this.item = item; this.started = false; this.retries = 0; this.probeType = ''; this.log = []; this.cushion = 4;
       stage.classList.add('playing');
       const isLive = item.kind === 'live';
       stage.classList.toggle('theater', theater ?? (!isLive && App.view.current !== 'live'));
@@ -223,6 +223,7 @@
 
     destroyEngine() {
       clearTimeout(this.stallTimer); clearTimeout(this.reconnectTimer); this.reconnectTimer = null;
+      clearInterval(this.holdTimer); this.holdTimer = null; this.holding = false;
       if (this.hls) { this.hls.destroy(); this.hls = null; }
       if (this.mts) { try { this.mts.pause(); this.mts.unload(); this.mts.detachMediaElement(); this.mts.destroy(); } catch {} this.mts = null; }
       video.removeAttribute('src'); video.load();
@@ -282,12 +283,13 @@
 
   /* ---------- Canlı yayını durdur / geri sar (zaman kaydırma) ----------
    * Durdurulan veya geri sarılan canlı yayın kaldığı yerden devam eder; "CANLI" ile en güncel ana dönülür.
-   * Kullanıcı geride değilse oynatıcı canlıya yakın kalmak için gerektiğinde hafifçe hızlanır. */
+   * Canlı yayında birkaç saniyelik yedek (arabellek) bilerek korunur: sağlayıcıdan veri bir an gecikince
+   * görüntü bu yedekten oynar ve takılmaz. Oynatıcı yalnızca yedek çok büyürse hafifçe hızlanır. */
   const TS = { behind: false };
   const liveEdge = () => (video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0);
   const lag = () => Math.max(0, liveEdge() - video.currentTime);
   const isLiveItem = () => P.item && P.item.kind === 'live' && P.started;
-  P.goLive = () => { if (!video.buffered.length) return; TS.behind = false; video.currentTime = Math.max(0, liveEdge() - 2); video.play().catch(() => {}); tsUi(); };
+  P.goLive = () => { if (!video.buffered.length) return; TS.behind = false; video.currentTime = Math.max(video.buffered.start(0), liveEdge() - P.cushion); video.play().catch(() => {}); tsUi(); };
   P.rewind = (sec) => {
     if (!video.buffered.length) return;
     const min = video.buffered.start(0) + 0.5;
@@ -298,14 +300,16 @@
     const live = isLiveItem();
     $('#btnBack').hidden = $('#btnLive').hidden = !(P.item && P.item.kind === 'live');
     const l = live ? lag() : 0;
-    if (TS.behind && l < 4 && !video.paused) TS.behind = false;
+    if (TS.behind && l < P.cushion + 4 && !video.paused) TS.behind = false;
     $('#btnLive').classList.toggle('behind', TS.behind);
     $('#btnLive').textContent = TS.behind ? `● CANLI  −${App.fmtDur(l)}` : '● CANLI';
   }
-  video.addEventListener('pause', () => { if (isLiveItem()) { TS.behind = true; tsUi(); } });
+  video.addEventListener('pause', () => { if (isLiveItem() && !P.holding) { TS.behind = true; tsUi(); } });
   setInterval(() => {
     if (!isLiveItem() || video.paused) return;
-    if (!TS.behind) video.playbackRate = lag() > 8 ? 1.1 : lag() < 3 ? 1 : video.playbackRate;
+    // Eskiden 8 sn'yi aşan yedek 1,1 kat hızla 3 sn'ye eritiliyordu; bu, sağlayıcıdaki her küçük gecikmede takılmaya yol açıyordu.
+    const far = P.cushion + 20;
+    if (!TS.behind) video.playbackRate = lag() > far ? 1.05 : lag() < far - 10 ? 1 : video.playbackRate;
     else video.playbackRate = 1;
     tsUi();
   }, 1000);
@@ -318,6 +322,8 @@
     clearTimeout(P.stallTimer);
     if (!P.started && P.item) {
       P.started = true;
+      // Canlı yayın açılırken birkaç saniyelik yedek biriktir (en çok 5 sn bekle)
+      if (P.item.kind === 'live' && aheadNow() < 3) P.hold(3, 5000);
       const t = P.resumeFrom(P.item);
       if (t && P.item.kind !== 'live') {
         video.currentTime = t;
@@ -327,24 +333,42 @@
     P.updateEpg();
     if (P.item && P.item.kind !== 'live') P.status('Oynatılıyor');
   });
+  /** Canlı yayında görüntüyü kısa süre bekletip önde en az `target` saniyelik yedek biriktirir.
+   *  Tarayıcı kendi hâline bırakılırsa çok az veriyle oynatmaya döner ve hemen yeniden takılır. */
+  const aheadNow = () => { const b = video.buffered, t = video.currentTime; for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.3 && b.end(i) > t) return b.end(i) - t; return 0; };
+  P.hold = (target, maxWait = 30000) => {
+    if (!P.item || P.holding) return;
+    const gen = P.gen, t0 = Date.now();
+    let lastEnd = liveEdge(), grewAt = Date.now();
+    P.holding = true; clearTimeout(P.stallTimer);
+    if (!video.paused) video.pause();
+    const done = () => { clearInterval(P.holdTimer); P.holdTimer = null; P.holding = false; };
+    clearInterval(P.holdTimer);
+    P.holdTimer = setInterval(() => {
+      if (gen !== P.gen || !P.item) return done();
+      const b = video.buffered, t = video.currentTime;
+      // Önde ayrı bir parça varsa boşluğun ötesine atla
+      if (aheadNow() < 0.2) for (let i = 0; i < b.length; i++) if (b.start(i) > t && b.end(i) - b.start(i) > 0.5) { P.note('Arabellek boşluğu atlandı'); video.currentTime = b.start(i) + 0.1; break; }
+      const a = aheadNow();
+      if (liveEdge() > lastEnd + 0.05) { lastEnd = liveEdge(); grewAt = Date.now(); }
+      P.status(`Arabelleğe alınıyor… %${Math.min(99, Math.round(a / target * 100))}`);
+      if (a >= target || (Date.now() - t0 > maxWait && a > 1)) { done(); video.play().catch(() => {}); return; }
+      if (Date.now() - grewAt > 12000) { done(); P.note('Yayından veri gelmiyor'); P.reconnect(); }
+    }, 250);
+  };
   video.addEventListener('waiting', () => {
     if (!P.item) return;
     P.status('Arabelleğe alınıyor…');
     clearTimeout(P.stallTimer);
-    if (P.item.kind !== 'live' || !P.started) return;
-    const gen = P.gen;
-    // 3 sn sonra hâlâ bekliyorsa ve önde arabellek varsa boşluğun ötesine atla
-    P.stallTimer = setTimeout(() => {
-      if (gen !== P.gen || !video.paused && video.readyState >= 3) return;
-      const b = video.buffered;
-      for (let i = 0; i < b.length; i++) {
-        if (b.end(i) > video.currentTime + 1 && b.start(i) > video.currentTime - 0.1) {
-          P.note('Arabellek boşluğu atlandı'); video.currentTime = b.start(i) + 0.1; video.play().catch(() => {});
-          break;
-        }
-      }
-      P.stallTimer = setTimeout(() => gen === P.gen && P.reconnect(), 12000);
-    }, 3000);
+    // Geri sarma / CANLI düğmesiyle atlama da kısa bir bekleme yaratır; bu takılma sayılmaz
+    if (P.item.kind !== 'live' || !P.started || P.holding || TS.behind || video.seeking) {
+      if (P.item.kind === 'live' && P.started && !P.holding) { const gen = P.gen; P.stallTimer = setTimeout(() => gen === P.gen && P.reconnect(), 15000); }
+      return;
+    }
+    // Takıldı: bir dahaki sefere daha büyük yedekle oynat (en çok 20 sn)
+    P.cushion = Math.min(20, P.cushion + 4);
+    P.note(`Takılma: yedek ${P.cushion} sn'ye çıkarıldı`);
+    P.hold(P.cushion);
   });
   video.addEventListener('error', () => {
     if (!P.item || P.hls || P.mts || !video.getAttribute('src')) return;
@@ -436,7 +460,7 @@
     L.push(`Kanal:        ${it.name}`);
     L.push(`Motor:        ${ENGINE_NAME[P.engine] || '—'}${P.probeType ? '  (algılanan tür: ' + P.probeType.toUpperCase() + ')' : ''}`);
     L.push(`Bağlantı:     ${App.net.useProxy ? 'yerel sunucu üzerinden' : 'doğrudan'}`);
-    L.push(`Arabellek:    ${buf}`);
+    L.push(`Arabellek:    ${buf}${it.kind === 'live' ? '  (hedef yedek: ' + P.cushion + ' sn)' : ''}`);
     L.push(`Çözünürlük:   ${video.videoWidth ? video.videoWidth + '×' + video.videoHeight : '—'}`);
     L.push(`Kodek:        ${[vc, ac].filter(Boolean).join(' / ') || '—'}`);
     if (speed) L.push(`İndirme hızı: ${speed}`);

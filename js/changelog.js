@@ -1,6 +1,11 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.7.1', [
+    'Bilgisayarda canlı yayın takılmaları azaltıldı: oynatıcı artık birkaç saniyelik yedeği (arabellek) koruyor; sağlayıcıdan veri bir an gecikince görüntü durmuyor',
+    'Bir kez takılan kanalda yedek kendiliğinden büyütülüyor (4 sn\'den en çok 20 sn\'ye); takılınca az veriyle hemen yeniden takılmak yerine yeterli yedek birikince devam ediyor',
+    'Canlı yayın açılırken kısa bir yedek biriktiriliyor; "CANLI" düğmesi de yedek bırakarak canlıya dönüyor',
+  ]],
   ['2.7.0', [
     'Yeni (şimdilik yalnız bilgisayarda; TV\'ye sonra gelecek):',
     '🏠 Bugün sayfası: saat, hava durumu, izlemeye devam et, son kanallar, bugünkü maçlar, hatırlatıcılar ve radyolar tek ekranda. İsterseniz program bu sayfayla açılır',
