@@ -1,6 +1,12 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.7.2', [
+    'Bilgisayarda HLS (.m3u8) kanallar (ör. CNN Türk, Habertürk) artık önce hls.js ile açılıyor: reklam aralarındaki çözünürlük değişimini donmadan geçiyor. Açılamazsa FFmpeg motoru devreye giriyor',
+    'Görüntü hatasında oynatıcı çalışmayan yöntemlere geçip 0:00\'da donmuyor; çalışan yöntemle yeniden bağlanıyor',
+    'Önde veri varken görüntü donarsa oynatıcı onu hafifçe ileri itiyor',
+    'Yayın bilgisi (ℹ) penceresinde asıl hata görünüyor; aynı hata tekrarlanınca tek satırda sayılıyor',
+  ]],
   ['2.7.1', [
     'Bilgisayarda canlı yayın takılmaları azaltıldı: oynatıcı artık birkaç saniyelik yedeği (arabellek) koruyor; sağlayıcıdan veri bir an gecikince görüntü durmuyor',
     'Bir kez takılan kanalda yedek kendiliğinden büyütülüyor (4 sn\'den en çok 20 sn\'ye); takılınca az veriyle hemen yeniden takılmak yerine yeterli yedek birikince devam ediyor',

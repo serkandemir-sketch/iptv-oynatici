@@ -45,8 +45,17 @@
     log: [], probeType: '',
 
     note(msg) {
-      this.log.unshift(`${new Date().toLocaleTimeString('tr-TR')}  ${msg}`);
-      this.log.length = Math.min(this.log.length, 15);
+      // Aynı hata art arda gelirse tek satırda sayılır; böylece ilk (asıl) hata listeden düşmez
+      const t = new Date().toLocaleTimeString('tr-TR');
+      if (this.lastNote === msg && this.log.length) { this.noteN = (this.noteN || 1) + 1; this.log[0] = `${t}  ${msg}  (×${this.noteN})`; return; }
+      this.lastNote = msg; this.noteN = 1;
+      this.log.unshift(`${t}  ${msg}`);
+      this.log.length = Math.min(this.log.length, 25);
+    },
+    /** Görüntü öğesinin kendi hatası (MSE hatalarının asıl nedeni) bir kez yazılır. */
+    mediaErr() {
+      const e = video.error;
+      if (e && this.lastMediaErr !== e) { this.lastMediaErr = e; this.note(`Görüntü hatası (kod ${e.code}): ${(e.message || '').slice(0, 160)}`); }
     },
 
     async play(item, { theater } = {}) {
@@ -55,7 +64,7 @@
       if (App.recorder.active) App.recorder.stop('Yayın değiştiği için kayıt durduruldu ve kaydedildi.');
       this.destroy();
       const gen = ++this.gen;
-      this.item = item; this.started = false; this.retries = 0; this.probeType = ''; this.log = []; this.cushion = 4;
+      this.item = item; this.started = false; this.mediaFails = 0; this.retries = 0; this.probeType = ''; this.log = []; this.lastNote = ''; this.cushion = 4;
       stage.classList.add('playing');
       const isLive = item.kind === 'live';
       stage.classList.toggle('theater', theater ?? (!isLive && App.view.current !== 'live'));
@@ -72,6 +81,15 @@
         const urls = [item.url, ...(item.alts || [])];
         this.attempts = urls.map((url) => ({ url, engine: 'ffmpeg' }));
         for (const url of urls) for (const engine of this.enginesFor(url, item)) this.attempts.push({ url, engine });
+        // HLS (.m3u8) yayınlarında önce hls.js: reklam aralarındaki çözünürlük değişimini donmadan geçer.
+        // Açamazsa (ör. AC-3 ses) FFmpeg motoru devreye girer.
+        if (this.extOf(item.url) === 'm3u8' && window.Hls && Hls.isSupported()) {
+          const i = this.attempts.findIndex((a) => a.engine === 'hls' && a.url === item.url);
+          if (i > 0) this.attempts.unshift(...this.attempts.splice(i, 1));
+        }
+        // Bu kanalda FFmpeg motoru daha önce görüntü hatası verdiyse önce hls.js (HLS yayınlarında çözünürlük değişimini doğru işler)
+        const pref = App.prefs.get('enginePref', {})[item.url];
+        if (pref) { const i = this.attempts.findIndex((a) => a.engine === pref); if (i > 0) this.attempts.unshift(...this.attempts.splice(i, 1)); }
         this.idx = 0;
         return this.start();
       }
@@ -116,7 +134,7 @@
       let list;
       if (forced === 'hls') list = [hls, nhls];
       else if (forced === 'mpegts') list = [mts];
-      else if (sniffed === 'hls' || ext === 'm3u8') list = [hls, nhls];
+      else if (sniffed === 'hls' || ext === 'm3u8') list = hls ? [hls] : [nhls]; // Electron'un "yerel" HLS desteği açamıyor
       else if (sniffed === 'ts' || sniffed === 'flv' || ext === 'ts' || ext === 'flv') list = [mts, 'native'];
       else if (sniffed === 'mp4' || VOD_EXT.test(ext)) list = ['native'];
       else list = item.kind === 'live' ? [mts, hls, 'native'] : ['native', hls];
@@ -127,7 +145,7 @@
       const a = this.attempts[this.idx];
       if (!a) return this.status('Bu yayın açılamadı.');
       this.destroyEngine();
-      this.playStart = null;
+      this.playStart = null; this.flowing = false;
       const gen = this.gen;
       const mine = () => gen === this.gen && this.attempts[this.idx] === a;
       const src = new URL(App.net.wrap(a.url), location.href).href;
@@ -148,7 +166,17 @@
         }));
         m.on(mpegts.Events.ERROR, (type, detail, info) => {
           if (!mine()) return;
+          this.mediaErr();
           this.note(`Hata: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`);
+          // Görüntü (kod çözme) hatası tekrarlarsa ve yayın HLS ise hls.js'ye geç, kanal için hatırla
+          if (type === 'MediaError' && ++this.mediaFails >= 2 && !this.reconnectTimer) {
+            const i = this.attempts.findIndex((x, k) => k > this.idx && x.engine === 'hls');
+            if (i > 0) {
+              this.note('Görüntü hatası tekrarlandı, HLS (hls.js) ile deneniyor');
+              const pref = App.prefs.get('enginePref', {}); pref[this.item.url] = 'hls'; App.prefs.set('enginePref', pref);
+              this.mediaFails = 0; this.retries = 0; this.idx = i; return this.start();
+            }
+          }
           this.started ? this.reconnect() : this.fail();
         });
         m.on(mpegts.Events.LOADING_COMPLETE, () => {
@@ -178,6 +206,7 @@
         const m = (this.mts = mpegts.createPlayer({ type, isLive, url: src }, mpegtsConfig(isLive)));
         m.on(mpegts.Events.ERROR, (type, detail, info) => {
           if (!mine()) return;
+          this.mediaErr();
           this.note(`Hata: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`);
           if (/codec|unsupported/i.test(String(detail) + (info && info.msg))) return this.codecError();
           this.started ? this.reconnect() : this.fail();
@@ -196,6 +225,12 @@
     },
 
     codecError() {
+      const a = this.attempts[this.idx];
+      if (a && a.engine !== 'ffmpeg' && this.attempts.some((x, k) => k > this.idx && x.engine === 'ffmpeg')) {
+        this.note('Ses/görüntü biçimi desteklenmiyor, FFmpeg motoruyla deneniyor');
+        this.retries = 0; this.started = false; this.idx = this.attempts.findIndex((x, k) => k > this.idx && x.engine === 'ffmpeg');
+        return this.start();
+      }
       this.destroyEngine();
       this.status('Bu kanalın ses veya görüntü biçimi bu oynatıcıda desteklenmiyor (ör. AC-3 ses).');
     },
@@ -206,19 +241,21 @@
     reconnect() {
       if (this.reconnectTimer) return; // aynı anda gelen birden fazla hata tek yeniden bağlanma yapsın
       // Aynı yöntem görüntü veremeden iki kez koptuysa sıradaki yöntemi dene (ör. FFmpeg → tarayıcı oynatıcısı)
-      if (this.retries >= 2 && this.idx < this.attempts.length - 1) {
+      const cur = this.attempts[this.idx] || {};
+      // Daha önce görüntü vermiş yöntem bırakılmaz (bir hata yüzünden çalışmayan yöntemlere geçip donmasın)
+      if (this.retries >= 2 && !cur.worked && this.idx < this.attempts.length - 1) {
         this.note('Bu yöntem görüntü vermedi, başka yöntem deneniyor');
         this.retries = 0; this.idx++; this.started = false;
         return this.start();
       }
-      if (this.retries++ > 5) return this.status('Bağlantı koptu. Tekrar denemek için kanala tıklayın.');
+      if (this.retries++ > (cur.worked ? 10 : 5)) return this.status('Bağlantı koptu. Tekrar denemek için kanala tıklayın.');
       this.status('Bağlantı koptu, yeniden bağlanılıyor…');
       this.note('Yeniden bağlanılıyor');
       const gen = this.gen;
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = null;
         if (gen === this.gen && this.item) this.start();
-      }, 1000 * this.retries);
+      }, Math.min(1000 * this.retries, 5000));
     },
 
     destroyEngine() {
@@ -320,10 +357,14 @@
   /* ---------- Video olayları ---------- */
   video.addEventListener('playing', () => {
     clearTimeout(P.stallTimer);
+    if (P.item && !P.flowing && !P.holding) {
+      P.flowing = true;
+      const a = P.attempts[P.idx]; if (a) a.worked = true;
+      // Yayın (yeniden) açılırken birkaç saniyelik yedek biriktir (en çok 5 sn bekle)
+      if (P.item.kind === 'live' && aheadNow() < 3) P.hold(3, 5000);
+    }
     if (!P.started && P.item) {
       P.started = true;
-      // Canlı yayın açılırken birkaç saniyelik yedek biriktir (en çok 5 sn bekle)
-      if (P.item.kind === 'live' && aheadNow() < 3) P.hold(3, 5000);
       const t = P.resumeFrom(P.item);
       if (t && P.item.kind !== 'live') {
         video.currentTime = t;
@@ -361,12 +402,23 @@
     P.status('Arabelleğe alınıyor…');
     clearTimeout(P.stallTimer);
     // Geri sarma / CANLI düğmesiyle atlama da kısa bir bekleme yaratır; bu takılma sayılmaz
-    if (P.item.kind !== 'live' || !P.started || P.holding || TS.behind || video.seeking) {
+    if (P.item.kind !== 'live' || !P.started || !P.flowing || P.holding || TS.behind || video.seeking) {
       if (P.item.kind === 'live' && P.started && !P.holding) { const gen = P.gen; P.stallTimer = setTimeout(() => gen === P.gen && P.reconnect(), 15000); }
       return;
     }
-    // Takıldı: bir dahaki sefere daha büyük yedekle oynat (en çok 20 sn)
-    P.cushion = Math.min(20, P.cushion + 4);
+    // Önde yeterli veri varken durduysa sorun internet değil, kod çözücü (ör. reklam arasında çözünürlük değişimi):
+    // yedeği büyütmek işe yaramaz; görüntü biraz ileri itilir.
+    if (aheadNow() > 1.5) {
+      const gen = P.gen, t = video.currentTime;
+      P.stallTimer = setTimeout(() => {
+        if (gen !== P.gen || video.currentTime > t + 0.05 || video.paused) return;
+        P.note('Görüntü dondu, ileri itildi'); video.currentTime = t + 0.5;
+        P.stallTimer = setTimeout(() => gen === P.gen && video.currentTime <= t + 0.6 && P.reconnect(), 8000);
+      }, 1000);
+      return;
+    }
+    // Takıldı: bir dahaki sefere daha büyük yedekle oynat (en çok 12 sn; her bekleme bu kadar sürer)
+    P.cushion = Math.min(12, P.cushion + 4);
     P.note(`Takılma: yedek ${P.cushion} sn'ye çıkarıldı`);
     P.hold(P.cushion);
   });
