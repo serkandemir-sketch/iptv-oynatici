@@ -1,0 +1,58 @@
+# iPhone uygulaması (XcodeGen ile Xcode projesine dönüştürülür; derleme GitHub Actions'ta yapılır).
+name: MimiTV
+options:
+  bundleIdPrefix: com.marcopasa
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  MimiTV:
+    type: application
+    platform: iOS
+    sources:
+      - path: MimiTV
+        excludes:
+          - "www"
+          - "www/**"
+      - path: MimiTV/www
+        type: folder
+        buildPhase: resources
+    info:
+      path: MimiTV/Info.plist
+      properties:
+        CFBundleDisplayName: MimiTV
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIBackgroundModes:
+          - audio
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsArbitraryLoadsForMedia: true
+          NSAllowsArbitraryLoadsInWebContent: true
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Listeleri aynı ağdaki MimiTV TV uygulamasına göndermek için.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marcopasa.mimitv
+        PRODUCT_NAME: MimiTV
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: "NO"
+        GENERATE_INFOPLIST_FILE: "NO"

@@ -1,0 +1,8 @@
+MimiTV.xcodeproj/
+MimiTV.xcworkspace/
+Pods/
+Podfile.lock
+MimiTV/www/
+MimiTV/Info.plist
+MimiTV/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+build/

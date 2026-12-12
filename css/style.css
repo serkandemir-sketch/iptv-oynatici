@@ -630,3 +630,8 @@ body.radio-on .toasts { bottom: 86px; }
 .yt-pick { display: flex; flex-direction: column; gap: 10px; min-width: min(460px, 80vw); }
 .yt-pick .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 16px; text-align: left; white-space: normal; }
 .yt-pick small { opacity: .8; font-weight: 400; }
+
+/* iPhone uygulaması: yayınlar iPhone'un kendi oynatıcısında açılır; sayfadaki oynatıcı alanı yalnızca indirilenler için */
+html.ios #stage:not(.playing) { display: none; }
+html.ios .rail [data-view=multi], html.ios .rail [data-view=downloads] { display: none; }
+.panel .warn { color: #fbbf24; }

@@ -1,0 +1,121 @@
+# iPhone uygulamasını (MimiTV-iPhone.ipa) derler ve son sürümün sayfasına ekler.
+# Dosya imzasızdır: kullanıcı kendi (ücretsiz) Apple hesabıyla Sideloadly / AltStore üzerinden imzalayıp kurar.
+# Ayrıca simülatörde uygulamayı açıp deneme yayını oynatır ve ekran görüntülerini saklar.
+name: iPhone sürümü
+
+on:
+  workflow_run:
+    workflows: ['Windows sürümü yayınla']
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml', 'js/ios.js']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sürüm
+        id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="$(node -p "require('./package.json').version")"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          IFS=. read -r A B C <<< "$V"
+          echo "build=$((A * 10000 + B * 100 + C))" >> "$GITHUB_OUTPUT"
+          UPLOAD=false
+          if gh release view "v$V" >/dev/null 2>&1; then
+            if gh release view "v$V" --json assets --jq '.assets[].name' | grep -q '\.ipa$'; then
+              echo "v$V için iPhone dosyası zaten var."
+            else UPLOAD=true; fi
+          else echo "::notice::v$V sürüm sayfası henüz yok; dosya yalnızca derleme çıktısı olarak saklanacak."; fi
+          echo "upload=$UPLOAD" >> "$GITHUB_OUTPUT"
+
+      - name: Arayüz dosyaları ve simge
+        run: |
+          rm -rf ios/MimiTV/www && mkdir -p ios/MimiTV/www
+          cp index.html ios/MimiTV/www/
+          cp -R js css ios/MimiTV/www/
+          sips -z 1024 1024 build/icon.png --out ios/MimiTV/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          # Simgede saydamlık olmasın (iOS siyah gösterir)
+          sips -s format jpeg ios/MimiTV/Assets.xcassets/AppIcon.appiconset/icon-1024.png --out /tmp/i.jpg && sips -s format png /tmp/i.jpg --out ios/MimiTV/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+
+      - name: Xcode projesi
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+          pod install --repo-update
+
+      - name: iPhone için derle (imzasız)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace MimiTV.xcworkspace -scheme MimiTV -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            MARKETING_VERSION=${{ steps.v.outputs.version }} CURRENT_PROJECT_VERSION=${{ steps.v.outputs.build }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 60
+          APP="build/device/Build/Products/Release-iphoneos/MimiTV.app"
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          zip -qry ../MimiTV-iPhone.ipa Payload
+          ls -la ../MimiTV-iPhone.ipa
+
+      - name: Simülatörde dene
+        id: sim
+        continue-on-error: true
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace MimiTV.xcworkspace -scheme MimiTV -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            MARKETING_VERSION=${{ steps.v.outputs.version }} CODE_SIGNING_ALLOWED=NO build | tail -n 30
+          UDID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')"
+          echo "Simülatör: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/MimiTV.app
+          mkdir -p ../shots
+          # Deneme listesi: herkese açık deneme yayınları (HLS ve MPEG-TS)
+          SIMCTL_CHILD_MIMI_TEST_LIST="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/ios/test/test.m3u" \
+            xcrun simctl launch "$UDID" com.marcopasa.mimitv
+          sleep 12; xcrun simctl io "$UDID" screenshot ../shots/1-acilis.png
+          sleep 25; xcrun simctl io "$UDID" screenshot ../shots/2-oynatici.png
+          sleep 15; xcrun simctl io "$UDID" screenshot ../shots/3-oynatici.png
+          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "MimiTV"' --style compact 2>/dev/null | tail -n 200 > ../shots/log.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MimiTV-iPhone
+          path: |
+            MimiTV-iPhone.ipa
+            shots/
+          if-no-files-found: ignore
+
+      - name: Sürüm sayfasına ekle
+        if: steps.v.outputs.upload == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="v${{ steps.v.outputs.version }}"
+          gh release upload "$VER" MimiTV-iPhone.ipa --clobber
+          BODY="$(gh release view "$VER" --json body --jq .body)"
+          if ! printf '%s' "$BODY" | grep -q 'iPhone'; then
+            gh release edit "$VER" --notes "$BODY
+          **iPhone:** MimiTV-iPhone.ipa dosyasını bilgisayara indirip Sideloadly ile kendi Apple hesabınızla iPhone'a kurun (ücretsiz hesapla 7 günde bir yeniden yüklenir)."
+          fi

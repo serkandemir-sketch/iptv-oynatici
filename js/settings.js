@@ -242,7 +242,7 @@
     if (App.view.current !== 'settings') return;
     const y = $('#view-settings').scrollTop;
     $('#settings').replaceChildren(...[listsPanel(), epgPanel(), panel('Görünüm ve temalar', App.themes.panel()),
-      playbackPanel(), App.tmdb.panel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
+      playbackPanel(), App.tmdb.panel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), App.ios && App.ios.on && App.ios.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
     $('#view-settings').scrollTop = y;
   }
   function updateText(u) {
