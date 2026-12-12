@@ -59,6 +59,19 @@ Program açılışta ve birkaç saatte bir yeni sürüm olup olmadığını dene
 indirir ve **"Yeniden başlat"** ile uygular. Elle denetlemek için: **Ayarlar → Hakkında → Güncellemeleri denetle**.
 Listeleriniz, favorileriniz ve indirilenleriniz güncellemede korunur.
 
+## iPhone'a kurulum (ücretsiz Apple hesabıyla)
+
+Uygulama App Store'da değildir; **MimiTV-iPhone.ipa** dosyası kendi Apple hesabınızla imzalanarak kurulur.
+Ücretsiz hesapla imza **7 gün** geçerlidir; süre bitince aynı adımlarla yeniden yüklenir (listeler ve ayarlar silinmez).
+
+1. Windows bilgisayara **Sideloadly** (sideloadly.io) ile Apple'ın sitesinden **iTunes** ve **iCloud** (Microsoft Store olmayan sürümler) kurun.
+2. Sürüm sayfasından **MimiTV-iPhone.ipa** dosyasını indirin, iPhone'u USB kabloyla bağlayın (telefonda "Bu bilgisayara güven" deyin).
+3. Sideloadly'de dosyayı sürükleyin, Apple kimliğinizi yazın, **Start**'a basın.
+4. iPhone'da: **Ayarlar → Genel → VPN ve Aygıt Yönetimi** → Apple kimliğiniz → **Güven**.
+   iOS 16 ve sonrası: **Ayarlar → Gizlilik ve Güvenlik → Geliştirici Modu**'nu açın (telefon yeniden başlar).
+5. Listeleri telefonda yeniden ekleyin ya da bilgisayardaki yedeği (Ayarlar → Yedekleme) telefona aktarın.
+   Yayınlar telefonun içindeki VLC oynatıcıyla açılır; canlıda sağa/sola kaydırarak kanal değiştirilir.
+
 ## Android TV'ye kurulum
 
 1. **IPTV-Oynatici-TV.apk** dosyasını TV'ye kurun. En kolayı TV'deki **Downloader** uygulamasıdır; adres:
