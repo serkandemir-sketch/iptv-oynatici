@@ -53,7 +53,7 @@ async function connect() {
         ws = new WebSocket(page.webSocketDebuggerUrl);
         await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
         ws.onmessage = (e) => { const j = JSON.parse(e.data); const w = wait.get(j.id); if (w) { wait.delete(j.id); w(j); } };
-        if (await js('!!(window.App && App.phone && App.settings)')) return;
+        if (await js("!!(window.App && App.phone && App.settings && App.sources && App.net.hasServer && document.readyState === 'complete')")) { await sleep(1500); return; } // başlangıç bitsin
       }
     } catch {}
     await sleep(1000);
@@ -152,19 +152,19 @@ await step('Kurulum ve ilk açılış', async () => {
 });
 
 await step('Bilgisayardan liste alma (yanlış PIN reddedilir, doğru PIN ile gelir, sonra kapı kapanır)', async () => {
-  adb('forward', 'tcp:38600', 'tcp:38517');
-  const hello = await (await fetch('http://127.0.0.1:38600/api/hello')).json();
+  adb('forward', 'tcp:18600', 'tcp:38517');
+  const hello = await (await fetch('http://127.0.0.1:18600/api/hello')).json();
   eq(hello.app, 'iptv-oynatici-tv', 'tanıtım'); eq(hello.open, false, 'PIN zorunlu');
   const pin = await js("document.querySelector('.tv-code b').textContent");
-  const send = (p) => fetch(`http://127.0.0.1:38600/api/import?pin=${p}`, { method: 'POST', body: BACKUP });
+  const send = (p) => fetch(`http://127.0.0.1:18600/api/import?pin=${p}`, { method: 'POST', body: BACKUP });
   eq((await send(pin === '1234' ? '4321' : '1234')).status, 403, 'yanlış PIN');
-  eq((await fetch('http://127.0.0.1:38600/proxy?url=http://example.com')).status, 403, 'ağdan vekil sunucu kullanımı');
+  eq((await fetch('http://127.0.0.1:18600/proxy?url=http://example.com')).status, 403, 'ağdan vekil sunucu kullanımı');
   eq((await send(pin)).status, 200, 'doğru PIN');
   await sleep(4000); await connect();
   await until('kanallar yüklenmedi', async () => (await js('App.sources.data.live.length')) === 3);
   eq(await js('App.favs.set.size'), 1, 'favoriler');
   eq(await js("document.querySelector('#modal').open"), false, 'pencere');
-  if (await tryFetch('http://127.0.0.1:38600/api/hello')) throw new Error('aktarım kapısı açık kaldı');
+  if (await tryFetch('http://127.0.0.1:18600/api/hello')) throw new Error('aktarım kapısı açık kaldı');
   await sleep(1000); shot('kanal-listesi');
 });
 async function tryFetch(u, o) { try { const r = await fetch(u, { ...o, signal: AbortSignal.timeout(4000) }); return r.status; } catch { return 0; } }
@@ -217,7 +217,7 @@ await step('Ev tuşu: küçük pencerede devam, tıklayınca geri', async () => 
   sh(`am start -n ${PKG}/.MainActivity`); await sleep(2000); clearLog();
   await js("App.player.play(App.sources.data.live[1])"); await frame('Kanal AC3'); await sleep(1500);
   if (!/PlayerActivity/.test(top())) throw new Error('oynatıcı öne gelmedi: ' + top());
-  if (pip()) throw new Error('küçük pencereden çıkılmadı');
+  await until('küçük pencereden çıkılmadı', () => !pip(), 15000); // geçiş yavaş cihazda birkaç saniye sürer
   return `pencere ${b.join('x')}, ekran ${full.join('x')}`;
 });
 
