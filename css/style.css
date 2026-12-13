@@ -718,3 +718,4 @@ html.phone .heart { min-width: 44px; min-height: 44px; }
   html.phone .cats-quick { border: 0; padding: 0; }
 }
 html.phone .lt-ch .more { visibility: visible; opacity: 1; min-width: 40px; min-height: 44px; }
+html.phone .tv-pair ol { margin: 8px 0 14px; padding-left: 22px; }

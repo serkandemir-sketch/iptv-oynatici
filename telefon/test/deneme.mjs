@@ -98,6 +98,20 @@ async function tapOn(re, what, before) {
 }
 /** Oynatıcı düğmeleri 4 sn sonra gizlenir: görünmüyorsa ekrana dokun. */
 const showControls = async () => { if (!find(ui(), /^Kapat$/)) { const [w, h] = size(); tap(w / 2, h * 0.3); await sleep(700); } };
+/** Oynatıcının üst düğmesine basar. Ekran okuma (uiautomator) yavaş, düğmeler ise 4 sn'de gizlenir: önce yerini öğren, sonra göster ve hemen bas. */
+async function playerBtn(re, what) {
+  const p = await until(`${what} bulunamadı`, async () => { await showControls(); return find(ui(), re); }, 40000);
+  await sleep(6000); const [w, h] = size(); tap(w / 2, h * 0.3); await sleep(900); tap(...p);
+}
+/** Küçük penceredeki oynatıcının [genişlik, yükseklik] ölçüsü; küçük pencere yoksa null. */
+function pip() {
+  const d = sh('dumpsys activity activities');
+  for (const b of d.split(/\n(?=\s*\* Task\{)/)) if (/mode=pinned|WindowingMode=pinned/i.test(b) && b.includes('PlayerActivity')) {
+    const m = /mBounds=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)/.exec(b) || /bounds=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/i.exec(b);
+    return m ? [m[3] - m[1], m[4] - m[2]] : [0, 0];
+  }
+  return null;
+}
 const frame = (name, after = 0) => until(`"${name}" görüntüsü gelmedi`, () => { const m = [...log().matchAll(/FRAME (.+) @(\d+)/g)].filter((x) => x[1] === name); return m.length > after && m.at(-1); }, 45000);
 
 const results = []; let failed = 0;
@@ -174,24 +188,25 @@ await step('Sola kaydırınca sonraki kanal (AC-3 ses)', async () => {
 });
 
 await step('Kanal listesinden seçme (HLS)', async () => {
-  clearLog(); await tapOn(/^Kanal listesi$/, 'kanal listesi düğmesi', showControls); await sleep(800); shot('oynatici-kanal-listesi');
+  clearLog(); await playerBtn(/^Kanal listesi$/, 'kanal listesi düğmesi'); await sleep(800); shot('oynatici-kanal-listesi');
   await tapOn(/Kanal HLS/, 'listedeki kanal'); await frame('Kanal HLS');
 });
 
 await step('Yan çevirme', async () => {
-  const before = size(); await tapOn(/^Ekranı çevir$/, 'çevirme düğmesi', showControls); await sleep(2500);
+  const before = size(); await playerBtn(/^Ekranı çevir$/, 'çevirme düğmesi'); await sleep(2500);
   const after = size(); if ((before[0] > before[1]) === (after[0] > after[1])) throw new Error(`ekran dönmedi ${before} → ${after}`);
   await showControls(); shot('oynatici-dondurulmus');
 });
 
 await step('Ev tuşu: küçük pencerede devam, tıklayınca geri', async () => {
-  sh('input keyevent HOME'); await sleep(3000);
-  const pinned = /(windowingMode|mWindowingMode|mode)=pinned/i.test(sh('dumpsys activity activities')); shot('kucuk-pencere');
-  if (!pinned) throw new Error('küçük pencere açılmadı');
+  const full = size(); sh('input keyevent HOME');
+  let last; const b = await until('küçük pencere açılmadı', () => { const x = pip(); const ok = x && x[0] > 0 && x[0] < full[0] * 0.8 && x[1] < full[1] * 0.8; last = x; return ok && x; }, 20000).catch((e) => { shot('kucuk-pencere-HATA'); writeFileSync(join(SHOTS, 'pip.txt'), sh('dumpsys activity activities')); throw new Error(e.message + ' ölçü: ' + last); });
+  await sleep(3000); shot('kucuk-pencere');
   sh(`am start -n ${PKG}/.MainActivity`); await sleep(2000); clearLog();
   await js("App.player.play(App.sources.data.live[1])"); await frame('Kanal AC3'); await sleep(1500);
   if (!/PlayerActivity/.test(top())) throw new Error('oynatıcı öne gelmedi: ' + top());
-  if (/(windowingMode|mWindowingMode|mode)=pinned/i.test(sh('dumpsys activity activities'))) throw new Error('küçük pencereden çıkılmadı');
+  if (pip()) throw new Error('küçük pencereden çıkılmadı');
+  return `pencere ${b.join('x')}, ekran ${full.join('x')}`;
 });
 
 await step('Ekran kapanınca yayın kesilir, açılınca sürer', async () => {
