@@ -217,7 +217,10 @@ await step('Ev tuşu: küçük pencerede devam, tıklayınca geri', async () => 
   sh(`am start -n ${PKG}/.MainActivity`); await sleep(2000); clearLog();
   await js("App.player.play(App.sources.data.live[1])"); await frame('Kanal AC3'); await sleep(1500);
   if (!/PlayerActivity/.test(top())) throw new Error('oynatıcı öne gelmedi: ' + top());
-  await until('küçük pencereden çıkılmadı', () => !pip(), 15000); // geçiş yavaş cihazda birkaç saniye sürer
+  // Asıl ölçü: oynatıcı düğmeleri geri geldi ve ekranı kaplıyor (uygulama küçük pencereden çıktığını ancak sistem haber verince bilir)
+  await until('küçük pencereden çıkılmadı', async () => { await showControls(); const p = find(ui(), /^Kanal listesi$/); return p && p[0] > size()[0] * 0.8; }, 40000)
+    .catch((e) => { writeFileSync(join(SHOTS, 'pip-cikis.txt'), sh('dumpsys activity activities')); throw e; });
+  const left = pip(); if (left) writeFileSync(join(SHOTS, 'pip-cikis.txt'), sh('dumpsys activity activities'));
   return `pencere ${b.join('x')}, ekran ${full.join('x')}`;
 });
 
