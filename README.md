@@ -32,6 +32,8 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Geçmiş yayın** | Sağlayıcı arşiv sunuyorsa rehberdeki geçmiş programları izleme, yayındaki programı baştan başlatma, ileri/geri sarma. |
 | **Canlı yayını durdurma** | Durdurulan canlı yayın kaldığı yerden devam eder; geri sarılabilir, "CANLI" ile en güncel ana dönülür. |
 | **Çoklu ekran** | Aynı anda 2, 4 veya 6 kanal. |
+| **Tam ekranda kanal listesi** *(bilgisayar)* | Tam ekranda `C` tuşu veya sol kenar: şimdi/sonra programlarıyla kanal listesi; tam ekrandan çıkmadan kanal değiştirme. |
+| **Daha sonra izle ve İzlendi** | Film ve dizileri kendi listenize ekleyin; sonuna kadar izlenenler kendiliğinden ✓ İzlendi olur. |
 | **Ebeveyn kilidi** | PIN ile kategori kilitleme; yetişkin içerikler otomatik kilitlenir. |
 | **Kanal düzenleme** | Sağ tık ile yeniden adlandırma, gizleme, kategori sıralama ve favori klasörleri. |
 | **Sınırsız favori** | Kanal, film ve dizileri favorilere ekleyin. |
@@ -39,7 +41,7 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Diğer** | Son izlenenler, resim içinde resim, ayarları yedekleme/geri yükleme, mobil uyumlu arayüz. |
 
 **Klavye / kumanda:** ↑/↓ veya CH+/CH− kanal değiştirir · rakamlarla kanal numarasına
-gidilir · `F` tam ekran · `M` sessiz · `Boşluk` duraklat · `R` kaydet · `/` kanal ara · `Esc` sinema modundan çık.
+gidilir · `F` tam ekran · `C` tam ekranda kanal listesi · `M` sessiz · `Boşluk` duraklat · `R` kaydet · `/` kanal ara · `Esc` sinema modundan çık.
 
 ## Windows'a kurulum (önerilen)
 

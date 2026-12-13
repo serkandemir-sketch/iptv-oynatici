@@ -3,7 +3,7 @@
 (() => {
   const { $, el } = App;
   const PAGE = 120;
-  const ALL = 'Tümü', FAV = '★ Favoriler', CONT = '▶ İzlemeye devam et';
+  const ALL = 'Tümü', FAV = '★ Favoriler', CONT = '▶ İzlemeye devam et', LATER = '🔖 Daha sonra izle', SEEN = '✓ İzlendi';
 
   const poster = (src, name) => {
     const ph = el('div', { class: 'poster' }, '🎬');
@@ -62,6 +62,39 @@
       })();
     },
   });
+  /* ---------- Daha sonra izle / İzlendi ---------- */
+  // Her profil kendi listesini tutar. Anahtar: film 'm:'+adres, dizi 's:'+kimlik, bölüm 'e:'+adres.
+  const kOf = (x) => (x.kind === 'movie' ? 'm:' + x.url : x.kind === 'series' ? 's:' + (x.id != null ? x.id : x.name) : x.kind === 'episode' ? 'e:' + x.url : null);
+  const M = (App.vodMarks = {
+    get(name) { return (App.prefs.get(name, {})[prof()]) || {}; },
+    set(name, m) { const all = App.prefs.get(name, {}); all[prof()] = m; App.prefs.set(name, all); App.emit('vodmarks'); },
+    has(name, x) { const k = kOf(x); return !!k && !!this.get(name)[k]; },
+    toggle(name, x, on) {
+      const k = kOf(x); if (!k) return false;
+      const m = this.get(name); on = on == null ? !m[k] : on;
+      if (on) m[k] = Date.now(); else delete m[k];
+      this.set(name, m); return on;
+    },
+    later: (x) => M.has('watchLater', x),
+    seen: (x) => M.has('watched', x),
+    toggleLater(x, on) { return this.toggle('watchLater', x, on); },
+    /** İzlendi işaretlenince "Daha sonra izle"den çıkar. */
+    toggleSeen(x, on) { const r = this.toggle('watched', x, on); if (r) this.toggle('watchLater', x, false); return r; },
+    at(name, x) { return this.get(name)[kOf(x)] || 0; },
+  });
+  // Film veya bölüm sonuna gelince (son 90 sn ya da %95) kendiliğinden "izlendi"; dizinin son bölümü bitince dizi de
+  App.on('watched', (w) => {
+    const it = w && w.it; if (!it || !w.d || !(w.t > w.d - 90 || w.t / w.d > 0.95)) return;
+    if (it.kind === 'movie' && !M.seen(it)) M.toggleSeen(it, true);
+    if (it.kind === 'episode') {
+      if (!M.seen(it)) M.toggle('watched', it, true);
+      if (!it.next && (it.sid != null || it.series)) {
+        const s = { kind: 'series', id: it.sid != null ? it.sid : undefined, name: it.series };
+        if (!M.seen(s)) M.toggleSeen(s, true);
+      }
+    }
+  });
+
   const play0 = App.player.play;
   App.player.play = function (item, ...a) { try { C.record(item); } catch {} return play0.call(this, item, ...a); };
   App.on('watched', (w) => C.watched(w.it, w.t, w.d));
@@ -83,22 +116,32 @@
     function groups() {
       const prev = group.value;
       const gs = [...new Set(src().filter((x) => App.lock.visible(x)).map((x) => x.group))].sort((a, b) => a.localeCompare(b, 'tr'));
-      const head = kids() ? [ALL] : kind === 'movie' ? [ALL, FAV, CONT] : [ALL, FAV];
+      const head = kids() ? [ALL, LATER, SEEN] : kind === 'movie' ? [ALL, FAV, CONT, LATER, SEEN] : [ALL, FAV, LATER, SEEN];
       group.replaceChildren(...[...head, ...gs].map((g) => new Option(g, g)));
       group.value = [...group.options].some((o) => o.value === prev) ? prev : ALL;
     }
     function filter() {
       const q = App.norm(search.value), g = group.value;
       const prog = App.prefs.get('progress', {});
-      items = src().filter((x) => App.lock.visible(x) && (g === ALL || (g === FAV ? App.favs.has(x) : g === CONT ? prog[x.url] : x.group === g)) &&
+      items = src().filter((x) => App.lock.visible(x) && (g === ALL || (g === FAV ? App.favs.has(x) : g === CONT ? prog[x.url]
+        : g === LATER ? M.later(x) : g === SEEN ? M.seen(x) : x.group === g)) &&
         (!q || App.norm(x.name).includes(q)));
       if (g === CONT) items.sort((a, b) => prog[b.url].at - prog[a.url].at);
+      if (g === LATER) items.sort((a, b) => M.at('watchLater', b) - M.at('watchLater', a));
+      if (g === SEEN) items.sort((a, b) => M.at('watched', b) - M.at('watched', a));
       shown = PAGE;
       count.textContent = `${items.length} ${kind === 'movie' ? 'film' : 'dizi'}`;
       drawCont(q || g !== ALL);
       render();
     }
     function render() {
+      const g = group.value;
+      if (src().length && !items.length && (g === LATER || g === SEEN) && !search.value) {
+        grid.replaceChildren(el('div', { class: 'empty', style: 'grid-column:1/-1' }, g === LATER
+          ? `"Daha sonra izle" listeniz boş. ${kind === 'movie' ? 'Bir filmin' : 'Bir dizinin'} sayfasındaki 🔖 düğmesiyle ekleyin.`
+          : `Henüz izlendi olarak işaretlenen ${kind === 'movie' ? 'film' : 'dizi'} yok. Sonuna kadar izledikleriniz buraya kendiliğinden gelir.`));
+        return;
+      }
       if (!src().length) {
         grid.replaceChildren(el('div', { class: 'empty', style: 'grid-column:1/-1' }, kids() && all().length
           ? `Çocuk profilinde ${kind === 'movie' ? 'film' : 'dizi'} yok. MİMİ profilinde Ayarlar → Profiller bölümünden çocuk kategorilerini seçin.` :
@@ -106,7 +149,7 @@
         return;
       }
       grid.replaceChildren(...items.slice(0, shown).map((x) => el('div', { class: 'card', onclick: () => (kind === 'movie' ? showMovie(x) : showSeries(x)) },
-        poster(x.poster, x.name),
+        poster(x.poster, x.name), badges(x),
         el('div', { class: 'meta' }, el('b', { title: x.name }, (App.favs.has(x) ? '★ ' : '') + x.name),
           el('small', {}, [x.year, x.rating && x.rating !== '0' ? '★ ' + x.rating : ''].filter(Boolean).join(' · ') || x.group),
           kind === 'movie' && progressBar(progressOf(x.url))))), sentinel);
@@ -135,11 +178,29 @@
     App.on('view', (v) => { if ((v === 'movies' && kind === 'movie') || (v === 'series' && kind === 'series')) filter(); });
     App.on('profile', () => { groups(); filter(); });
     App.on('cont', () => drawCont(!!search.value || group.value !== ALL));
+    App.on('vodmarks', () => App.view.current === pre + (kind === 'movie' ? 's' : '') && filter());
   }
   section('movie');
   section('series');
 
   const kidsNow = () => App.profile && App.profile.kids;
+  /** Afiş köşesindeki işaretler: ✓ izlendi, 🔖 daha sonra izle */
+  function badges(x) {
+    const s = M.seen(x), l = !s && M.later(x);
+    return (s || l) && el('span', { class: 'vm-badge' + (s ? ' seen' : ''), title: s ? 'İzlendi' : 'Daha sonra izle' }, s ? '✓' : '🔖');
+  }
+  const laterBtn = (x) => {
+    const lbl = (on) => (on ? '🔖 Listede' : '🔖 Daha sonra izle');
+    const b = el('button', { class: 'btn' + (M.later(x) ? ' on' : ''), title: '"Daha sonra izle" listesine ekle / çıkar' }, lbl(M.later(x)));
+    b.onclick = () => { const on = M.toggleLater(x); b.textContent = lbl(on); b.classList.toggle('on', on); };
+    return b;
+  };
+  const seenBtn = (x, after) => {
+    const lbl = (on) => (on ? '✓ İzlendi' : '○ İzlendi olarak işaretle');
+    const b = el('button', { class: 'btn' + (M.seen(x) ? ' on' : ''), title: 'İzlendi işaretini aç / kapat' }, lbl(M.seen(x)));
+    b.onclick = () => { const on = M.toggleSeen(x); b.textContent = lbl(on); b.classList.toggle('on', on); after && after(on); };
+    return b;
+  };
   const favBtn = (x) => {
     const b = el('button', { class: 'btn' }, App.favs.has(x) ? '★ Favoride' : '☆ Favorilere ekle');
     b.onclick = () => { b.textContent = App.favs.toggle(x) ? '★ Favoride' : '☆ Favorilere ekle'; };
@@ -154,7 +215,7 @@
         el('div', { class: 'm-actions' },
           el('button', { class: 'btn primary', onclick: () => { App.modal.close(); App.player.play(m, { theater: true }); } }, t ? `▶ Devam et (${App.fmtDur(t)})` : '▶ Oynat'),
           !kidsNow() && el('button', { class: 'btn', onclick: () => App.downloads.start(m) }, '⬇ İndir'),
-          !kidsNow() && favBtn(m)),
+          !kidsNow() && favBtn(m), laterBtn(m), seenBtn(m)),
         info)));
     const d = await App.sources.movieInfo(m);
     const lines = [d.plot || d.description, d.genre && 'Tür: ' + d.genre, d.duration && 'Süre: ' + d.duration,
@@ -177,7 +238,7 @@
     App.modal.open(el('div', { class: 'm-head' }, s.poster && el('img', { src: s.poster, alt: '', referrerPolicy: 'no-referrer' }),
       el('div', { class: 'm-info' }, el('h2', {}, s.name),
         el('p', { class: 'muted' }, [s.group, s.year, s.rating && s.rating !== '0' && '★ ' + s.rating].filter(Boolean).join(' · ')),
-        !kidsNow() && el('div', { class: 'm-actions' }, favBtn(s)), App.tmdb.box('tv', s, s.tmdb, s.plot ? [el('p', {}, s.plot)] : []))), body);
+        el('div', { class: 'm-actions' }, !kidsNow() && favBtn(s), laterBtn(s), seenBtn(s)), App.tmdb.box('tv', s, s.tmdb, s.plot ? [el('p', {}, s.plot)] : []))), body);
     let eps;
     try { eps = await episodes(s); }
     catch (e) { body.replaceChildren(el('p', {}, 'Bölümler yüklenemedi: ' + e.message)); return; }
@@ -190,9 +251,11 @@
     const playEp = (e) => { App.modal.close(); App.player.play({ ...e, name: epName(e), kind: 'episode' }, { theater: true }); };
     const drawSeason = () => {
       tabs.replaceChildren(...seasons.map((n) => el('button', { class: 'btn' + (n === cur ? ' on' : ''), onclick: () => { cur = n; drawSeason(); } }, `${n}. Sezon`)));
-      list.replaceChildren(...eps.filter((e) => e.season === cur).map((e) => el('div', { class: 'ep' },
+      list.replaceChildren(...eps.filter((e) => e.season === cur).map((e) => el('div', { class: 'ep' + (M.seen({ ...e, kind: 'episode' }) ? ' seen' : '') },
         el('span', { class: 'num' }, e.episode),
         el('div', { class: 'row-text' }, el('b', {}, e.name), e.duration && el('small', {}, e.duration), progressBar(progressOf(e.url))),
+        el('button', { class: 'icon ep-seen', title: 'İzlendi işaretini aç / kapat', onclick: () => { M.toggle('watched', { ...e, kind: 'episode' }); drawSeason(); } },
+          M.seen({ ...e, kind: 'episode' }) ? '✓' : '○'),
         el('button', { class: 'icon', title: 'Oynat', onclick: () => playEp(e) }, '▶'),
         !kidsNow() && el('button', { class: 'icon', title: 'İndir', onclick: () => App.downloads.start({ ...e, name: e.label + (e.name ? ' · ' + e.name : '') }) }, '⬇'))));
     };

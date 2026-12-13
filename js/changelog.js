@@ -1,6 +1,15 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.7.5', [
+    '⤢ Tam ekranda kanal listesi (bilgisayar): C tuşu, ekranın sol kenarı veya ☰ düğmesiyle açılır; her kanalda şimdiki ve sonraki program görünür, tam ekrandan çıkmadan kanal değişir',
+    'Listede ↑/↓ ile seçin, Enter ile izleyin; harf yazınca kanal araması yapılır, kategori listeden değiştirilebilir',
+    'Oynatıcıya ⤢ tam ekran düğmesi eklendi; çift tıklama da tam ekran yapar',
+    '🔖 Daha sonra izle: film ve dizileri kendi listenize ekleyin (Filmler / Diziler → 🔖 Daha sonra izle)',
+    '✓ İzlendi: sonuna kadar izlenen filmler ve son bölümü izlenen diziler kendiliğinden işaretlenir; afişte ✓ görünür, elle de işaretlenebilir',
+    'Dizi bölümlerinde ✓ / ○ ile izlenen bölümler işaretlenir',
+    '📱 iPhone uygulaması (deneme): sürüm sayfasındaki MimiTV-iPhone.ipa, Sideloadly ile ücretsiz Apple hesabıyla kurulur',
+  ]],
   ['2.7.4', [
     '▶️ YouTube düğmesi (sol menü): TV\'de YouTube uygulamasını açar, geri tuşuyla MimiTV\'ye dönülür',
     'Bilgisayarda YouTube, MimiTV\'nin kendi penceresinde veya isterseniz tarayıcınızda açılır',
