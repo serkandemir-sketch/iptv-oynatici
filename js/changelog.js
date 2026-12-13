@@ -1,6 +1,12 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.8.1', [
+    '🛣️ Yol iyileştirme (bilgisayar): sağlayıcınızın sunucusu AS211484 ağındaysa (ör. up1.live), o ağın Reroute aracıyla evinize en hızlı gelen hat seçilir',
+    'Her gün kendiliğinden yenilenir; hız ölçümü haftada bir, yayın izlemiyorken yapılır (her hatta 6 saniye, kota harcamaz)',
+    'Ayarlar → Yol iyileştirme bölümünden elle "Şimdi en hızlı yolu bul" ve "Normale döndür" yapılabilir; otomatik iyileştirme kapatılabilir',
+    'Bilgisayar ve TV aynı ev internetini kullandığından ayar TV\'de de geçerlidir',
+  ]],
   ['2.8.0', [
     '📱 Android telefon ve tablet uygulaması: sürüm sayfasındaki MimiTV-Telefon.APK dosyasını telefonda indirip kurun; yeni sürümleri kendisi bulur',
     'Telefonda yayınlar uygulamanın kendi oynatıcısında açılır; telefonun çalamadığı sesler (MP2, AC-3) de çalışır',

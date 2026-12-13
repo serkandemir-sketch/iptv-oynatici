@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.7.5';
+  const VERSION = '2.8.1';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -242,7 +242,7 @@
     if (App.view.current !== 'settings') return;
     const y = $('#view-settings').scrollTop;
     $('#settings').replaceChildren(...[listsPanel(), epgPanel(), panel('Görünüm ve temalar', App.themes.panel()),
-      playbackPanel(), App.tmdb.panel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), App.ios && App.ios.on && App.ios.panel(), App.phone && App.phone.on && App.phone.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
+      playbackPanel(), App.tmdb.panel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), App.ios && App.ios.on && App.ios.panel(), App.phone && App.phone.on && App.phone.panel(), App.reroute && App.reroute.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
     $('#view-settings').scrollTop = y;
   }
   function updateText(u) {
