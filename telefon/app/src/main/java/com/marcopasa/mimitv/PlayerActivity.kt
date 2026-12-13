@@ -241,7 +241,8 @@ class PlayerActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xB0000000.toInt(), 0))
             addView(iconBtn("✕", "Kapat") { finishWithResult() })
             addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(iconBtn("⟳", "Ekranı çevir") { rotate(); view.showController() })
+            // Tabletlerde (Android 12+) sistem uygulamanın yön isteğine uymaz, görüntüyü ortada dar bir kutuya sıkıştırır: düğme yalnızca telefonda
+            if (resources.configuration.smallestScreenWidthDp < 600) addView(iconBtn("⟳", "Ekranı çevir") { rotate(); view.showController() })
             addView(iconBtn("▭", "Görüntü oranı") { cycleAspect(); view.showController() })
             if (pipOk()) addView(iconBtn("⧉", "Küçük pencere") { enterPip() })
             addView(listBtn)

@@ -13,11 +13,11 @@ const MEDIA = join(here, 'media'), PKG = 'com.marcopasa.mimitv', PORT = 8099, BA
 const VERSION = JSON.parse(readFileSync(join(here, '../../package.json'), 'utf8')).version;
 mkdirSync(SHOTS, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6 });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 180000 });
 const sh = (c) => adb('shell', c);
 const tryDo = (f, d = '') => { try { return f(); } catch { return d; } };
 let n = 0;
-const shot = (name) => writeFileSync(join(SHOTS, `${String(++n).padStart(2, '0')}-${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
+const shot = (name) => writeFileSync(join(SHOTS, `${String(++n).padStart(2, '0')}-${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 60000 }));
 
 /* ---------- Deneme yayınlarını ve sahte sürüm sayfasını sunan sunucu ---------- */
 const requests = [];
@@ -118,7 +118,10 @@ const results = []; let failed = 0;
 async function step(name, f) {
   const t = Date.now();
   try { const info = await f(); results.push(`✅ ${name}${info ? ' — ' + info : ''}`); console.log(results.at(-1), `(${Math.round((Date.now() - t) / 1000)} sn)`); }
-  catch (e) { failed++; results.push(`❌ ${name} — ${e.message}`); console.log(results.at(-1)); tryDo(() => shot('HATA')); }
+  catch (e) { failed++; results.push(`❌ ${name} — ${e.message}`); console.log(results.at(-1)); tryDo(() => shot('HATA'));
+    // Sanal telefonun kendisi kapandıysa kalan adımlar anlamsız (adb sonsuza dek bekler)
+    if (!tryDo(() => execFileSync('adb', ['get-state'], { encoding: 'utf8', timeout: 15000 })).includes('device')) { console.log('SANAL TELEFON KAPANDI: uygulama hatası değil, denemeyi yeniden çalıştırın'); process.exit(1); }
+  }
 }
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: beklenen ${JSON.stringify(b)}, gelen ${JSON.stringify(a)}`); };
 
@@ -193,6 +196,11 @@ await step('Kanal listesinden seçme (HLS)', async () => {
 });
 
 await step('Yan çevirme', async () => {
+  const [sw, sh2] = size(), dpi = +/(\d+)\s*$/.exec(sh('wm density').trim())[1];
+  if (Math.min(sw, sh2) * 160 / dpi >= 600) { // tablet: düğme olmamalı, görüntü ekranın bütün enini kullanmalı
+    await until('oynatıcı düğmeleri görünmedi', async () => { await showControls(); const x = ui(); if (!find(x, /^Kanal listesi$/)) return false; if (find(x, /^Ekranı çevir$/)) throw new Error('tablette çevirme düğmesi var'); return true; });
+    shot('oynatici-tablet'); return 'tablette düğme yok, yön cihazdan';
+  }
   const before = size(); await playerBtn(/^Ekranı çevir$/, 'çevirme düğmesi'); await sleep(2500);
   const after = size(); if ((before[0] > before[1]) === (after[0] > after[1])) throw new Error(`ekran dönmedi ${before} → ${after}`);
   await showControls(); shot('oynatici-dondurulmus');
