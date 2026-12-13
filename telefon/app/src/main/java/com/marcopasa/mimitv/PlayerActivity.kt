@@ -285,7 +285,12 @@ class PlayerActivity : Activity() {
             topBar.visibility = if (v == View.VISIBLE && !inPip) View.VISIBLE else View.GONE
         })
         val g = GestureDetector(this, gestures)
-        view.setOnTouchListener { _, e -> g.onTouchEvent(e); true }
+        g.setIsLongpressEnabled(false) // uzun basma kullanılmıyor; açık kalırsa duraklayarak başlayan kaydırmayı yutar
+        view.setOnTouchListener { _, e ->
+            g.onTouchEvent(e)
+            if (e.actionMasked == MotionEvent.ACTION_UP) gestures.swipeEnd(e)
+            true
+        }
         setupControls()
     }
 
@@ -339,11 +344,14 @@ class PlayerActivity : Activity() {
 
     /* ---------- Dokunma hareketleri ---------- */
 
-    private val gestures = object : GestureDetector.SimpleOnGestureListener() {
+    private val gestures = Gestures()
+    private inner class Gestures : GestureDetector.SimpleOnGestureListener() {
+        private var downX = 0f; private var downY = 0f
         private var mode = 0 // 0: henüz belli değil, 1: yatay, 2: parlaklık, 3: ses, 4: yok say
         private var base = 0f
         override fun onDown(e: MotionEvent): Boolean {
             // Ekranın en üstünden/altından başlayan kaydırma sistem hareketidir
+            downX = e.x; downY = e.y
             mode = if (e.y < dp(36) || e.y > view.height - dp(36)) 4 else 0
             return true
         }
@@ -378,11 +386,12 @@ class PlayerActivity : Activity() {
             }
             return true
         }
-        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-            if (e1 == null || mode != 1 || !live) return false
-            val x = e2.x - e1.x
-            if (abs(x) > dp(70) && abs(x) > abs(e2.y - e1.y) * 1.5f) zap(if (x < 0) 1 else -1)
-            return true
+        /** Parmak kalkınca: yana yeterince kaydırıldıysa kanal değişir (hızı önemli değil, yavaş kaydırma da sayılır). */
+        fun swipeEnd(e: MotionEvent) {
+            if (mode != 1 || !live || inPip) return
+            mode = 0
+            val x = e.x - downX
+            if (abs(x) > dp(70) && abs(x) > abs(e.y - downY) * 1.5f) zap(if (x < 0) 1 else -1)
         }
     }
     private fun volume(): Float {

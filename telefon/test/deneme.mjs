@@ -190,6 +190,10 @@ await step('Sola kaydırınca sonraki kanal (AC-3 ses)', async () => {
   return 'ses: ' + a[1];
 });
 
+await step('Yavaş kaydırma da sayılır: sağa, önceki kanal', async () => {
+  clearLog(); const [w, h] = size(); sh(`input swipe ${w * 0.25 | 0} ${h / 2 | 0} ${w * 0.7 | 0} ${h / 2 | 0} 1500`); await frame('Kanal MP2');
+});
+
 await step('Kanal listesinden seçme (HLS)', async () => {
   clearLog(); await playerBtn(/^Kanal listesi$/, 'kanal listesi düğmesi'); await sleep(800); shot('oynatici-kanal-listesi');
   await tapOn(/Kanal HLS/, 'listedeki kanal'); await frame('Kanal HLS');
@@ -247,7 +251,8 @@ await step('Otomatik güncelleme: kendi dosyasını bulur, indirir, kurar; liste
   await js('MimiPhone.checkUpdate()');
   await until('yeni sürüm bulunmadı', () => js('!!App.phone.update')); eq(await js('App.phone.update.version'), VERSION, 'bulunan sürüm'); shot('guncelleme-var');
   await js('MimiPhone.installUpdate()');
-  await tapOn(/^(Update|Install|Güncelle|Yükle)$/i, 'yükleme ekranı'); shot('guncelleme-yukleme');
+  // Yalnızca sistemin yükleme ekranındaki düğme (uygulamanın kendi "Güncelle" düğmesi değil: ona dokunmak yükleme ekranını kapatır)
+  await tapOn(/^(Update|Install)$/, 'yükleme ekranı'); shot('guncelleme-yukleme');
   await until('güncelleme kurulmadı', () => sh(`dumpsys package ${PKG} | grep versionName`).includes(VERSION), 90000);
   if (requests.includes('/tv.apk')) throw new Error('TV dosyasını indirdi');
   await sleep(2000); tryDo(() => sh('input keyevent HOME')); launch(); await connect();
