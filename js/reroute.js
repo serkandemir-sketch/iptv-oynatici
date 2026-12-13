@@ -59,7 +59,7 @@
       const s = this.st(), box = el('div', { class: 'panel', id: 'reroutePanel' }, el('h2', {}, '🛣️ Yol iyileştirme'));
       box.append(el('p', { class: 'small' }, 'Sağlayıcınızın sunucusu AS211484 ağındaysa (ör. up1.live), o ağın kendi "Reroute" aracıyla evinize en hızlı gelen uluslararası hat seçilir. ' +
         'Program bunu her gün kendiliğinden yeniler; hız ölçümü haftada bir, yayın izlemiyorken yapılır (her hatta 6 saniye).'));
-      if (!this.on) { box.append(el('p', { class: 'muted small' }, 'Bu özellik yalnızca bilgisayar programında çalışır. Bilgisayar, TV ve evdeki Wi-Fi'ye bağlı telefon aynı ev internetini kullandığı için bilgisayarda yapılan ayar onlarda da geçerlidir.')); return box; }
+      if (!this.on) { box.append(el('p', { class: 'muted small' }, 'Bu özellik yalnızca bilgisayar programında çalışır. Bilgisayar, TV ve evdeki Wi-Fi\'ye bağlı telefon aynı ev internetini kullandığı için bilgisayarda yapılan ayar onlarda da geçerlidir.')); return box; }
       const host = this.host();
       if (host && !(s.host === host && s.inNet != null) && !this.checking) {
         this.checking = true; this.check().finally(() => { this.checking = false; App.emit('reroute'); });
