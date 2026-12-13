@@ -674,3 +674,47 @@ html.ios .rail [data-view=multi], html.ios .rail [data-view=downloads] { display
 .ep.seen .row-text b { color: var(--muted); }
 .ep .ep-seen { color: var(--muted); }
 .ep.seen .ep-seen { color: #22c55e; font-weight: 700; }
+
+/* ---------- Android telefon / tablet uygulaması (js/telefon.js) ---------- */
+/* Yayınlar uygulamanın kendi oynatıcısında açılır: sayfadaki oynatıcının yeri kanal listesine kalır */
+html.phone #stage:not(.playing) { display: none; }
+html.phone .rail [data-view=multi], html.phone .rail [data-view=downloads], html.phone #catRec { display: none; }
+html.phone body[data-view=live] #view-live { padding-top: 0; }
+html.phone .live-top { padding-left: 0; }
+html.phone { --top: 34vh; }
+html.phone .live-main:has(.li-empty) { grid-template-rows: 0 minmax(0, 1fr); }
+html.phone .live-main:has(.li-empty) .live-top { display: none; }
+html.phone .live-main:has(.li-empty) .live-bottom { grid-row: 2; }
+html.phone { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
+html.phone .rail button, html.phone .cat, html.phone .lt-row, html.phone .card, html.phone .btn, html.phone .icon { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+html.phone .rail { scrollbar-width: none; }
+html.phone .rail::-webkit-scrollbar { display: none; }
+html.phone input, html.phone select, html.phone textarea { font-size: 16px; }
+html.phone .btn, html.phone .live-bar input, html.phone .live-bar select { min-height: 42px; }
+html.phone .heart { min-width: 44px; min-height: 44px; }
+@media (max-width: 820px) {
+  html.phone .live-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  html.phone .live-bar #liveSearch { width: 100%; grid-column: 1; grid-row: 1; }
+  html.phone .live-bar #liveSleep { grid-column: 2; grid-row: 1; }
+  html.phone .live-bar #liveGroup { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  html.phone .live-bar .find { grid-column: 1 / -1; grid-row: 3; min-width: 0; max-width: none; margin: 0; width: 100%; }
+  html.phone .live-bar .find input { flex: 1; min-width: 0; }
+  html.phone .lt-head { display: none; }
+  html.phone .lt-inner { margin-top: -30px; } /* gizlenen saat başlığının boşluğu */
+  html.phone .toolbar { padding: 10px 12px; }
+  html.phone .toolbar input[type=search] { flex: 1; min-width: 140px; }
+}
+/* Yan tutulan telefon: yükseklik az olduğu için menü solda dar, yayın bilgisi gizli, liste tam yükseklikte */
+@media (max-height: 520px) and (orientation: landscape) {
+  html.phone { --rail: 68px; --cats: 210px; --top: 0px; }
+  html.phone body { grid-template-columns: var(--rail) 1fr; }
+  html.phone .rail { position: static; flex-direction: column; height: 100vh; overflow: hidden auto; border-top: 0; border-right: 1px solid var(--line); }
+  html.phone .rail button { flex: none; min-width: 0; padding: 6px 2px; }
+  html.phone .brand { display: none; }
+  html.phone .views { height: 100vh; }
+  html.phone .live-top { display: none; }
+  html.phone .live-main { grid-template-rows: minmax(0, 1fr); }
+  html.phone .toasts { left: calc(var(--rail) + 8px); bottom: 8px; }
+  html.phone .cats-quick { border: 0; padding: 0; }
+}
+html.phone .lt-ch .more { visibility: visible; opacity: 1; min-width: 40px; min-height: 44px; }

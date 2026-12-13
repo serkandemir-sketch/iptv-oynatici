@@ -92,7 +92,7 @@
     fmt.value = App.prefs.get('xtFormat', 'm3u8');
     fmt.onchange = () => { App.prefs.set('xtFormat', fmt.value); App.toast('Değişiklik, liste yenilenince uygulanır.'); };
     return panel('Oynatma ve bağlantı',
-      el('p', { class: 'small' }, N.ffmpeg
+      el('p', { class: 'small' }, window.MimiPhone ? '✅ Yayınlar uygulamanın kendi oynatıcısında açılıyor: kopmalarda kendiliğinden yeniden bağlanır.' : N.ffmpeg
         ? '✅ Canlı yayınlar FFmpeg motoruyla oynatılıyor: kopmalarda kendiliğinden yeniden bağlanır, tüm yayın biçimlerini açar.'
         : 'ℹ️ FFmpeg bulunamadı; canlı yayınlar tarayıcı oynatıcısıyla açılıyor.'),
       N.hasServer
@@ -242,7 +242,7 @@
     if (App.view.current !== 'settings') return;
     const y = $('#view-settings').scrollTop;
     $('#settings').replaceChildren(...[listsPanel(), epgPanel(), panel('Görünüm ve temalar', App.themes.panel()),
-      playbackPanel(), App.tmdb.panel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), App.ios && App.ios.on && App.ios.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
+      playbackPanel(), App.tmdb.panel(), App.subs.panel(), App.lock.panel(), App.profile.panel(), notifPanel(), sportsPanel(), backupPanel(), App.tv && App.tv.on && App.tv.panel(), App.ios && App.ios.on && App.ios.panel(), App.phone && App.phone.on && App.phone.panel(), changelogPanel(), aboutPanel()].filter(Boolean));
     $('#view-settings').scrollTop = y;
   }
   function updateText(u) {

@@ -1,0 +1,184 @@
+# Android telefon/tablet uygulamasını derler, sanal telefonlarda dener ve son sürümün sayfasına ekler (MimiTV-Telefon.APK).
+# "Android TV sürümü" iş akışından sonra çalışır (o da Windows sürümünden sonra ve birkaç saatte bir çalışır); böylece
+# yeni sürümde telefon dosyası kendiliğinden eklenir, bir aksilik olursa sonraki çalışmada tamamlanır.
+#
+# DİKKAT – dosya adı büyük harfle ".APK" bitmelidir: kurulu TV uygulamaları sürüm sayfasında küçük harfli ".apk" ile biten
+# SON dosyayı indirir. Küçük harfle yazılırsa TV'ler telefon uygulamasını indirir (android-tv.yml de TV dosyasını atlar).
+#
+# İmza anahtarı TV uygulamasıyla aynıdır (ANDROID_KEYSTORE_B64).
+name: Android telefon sürümü
+
+on:
+  workflow_run:
+    workflows: ['Android TV sürümü']
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main, 'telefon-*']
+    paths: ['telefon/**', '.github/workflows/telefon.yml', 'js/telefon.js']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telefon-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ASSET: MimiTV-Telefon.APK
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+      upload: ${{ steps.check.outputs.upload }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Gerekli mi?
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+        run: |
+          VER="v$(node -p "require('./package.json').version")"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          UPLOAD=false
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$HAS_KEY" = "true" ] && gh release view "$VER" >/dev/null 2>&1; then
+            if gh release view "$VER" --json assets --jq '.assets[].name' | grep -qxF "$ASSET"; then echo "$VER için telefon dosyası zaten var."; else UPLOAD=true; fi
+          else echo "::notice::Sürüm sayfasına ekleme yapılmayacak (ana dal değil, imza anahtarı veya $VER sürüm sayfası yok)."; fi
+          echo "upload=$UPLOAD" >> "$GITHUB_OUTPUT"
+          # Kod değişmediyse ve eklenecek dosya yoksa derleme yapma
+          if [ "$UPLOAD" = "false" ] && [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-java@v5
+        if: steps.check.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: APK'ları derle
+        if: steps.check.outputs.skip != 'true'
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x android/gradlew
+          mkdir -p cikti
+          # Deneme sürümleri: "eski" olan kendini "yeni"ye güncelleyebiliyor mu diye denenir
+          android/gradlew -p telefon assembleDebug -PmimiVersion=0.0.1 --console=plain
+          cp telefon/app/build/outputs/apk/debug/app-debug.apk cikti/eski.apk
+          android/gradlew -p telefon assembleDebug --console=plain
+          cp telefon/app/build/outputs/apk/debug/app-debug.apk cikti/yeni.apk
+          # Asıl uygulama (imzalı)
+          if [ -n "$KEY_B64" ]; then
+            printf '%s' "$KEY_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_PASSWORD="${KEY_PW:-iptv-oynatici}"
+          fi
+          android/gradlew -p telefon assembleRelease --console=plain
+          rm -f "$RUNNER_TEMP/release.jks"
+          cp telefon/app/build/outputs/apk/release/app-release.apk "cikti/$ASSET"
+          ls -la cikti
+
+      - name: APK'yı denetle
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"
+          "$BT/aapt2" dump badging "cikti/$ASSET" | grep -E "^package|^minSdk|^sdkVersion|^targetSdk|native-code|application-label:"
+          "$BT/aapt2" dump badging "cikti/$ASSET" | grep -q "name='com.marcopasa.mimitv'"
+          "$BT/apksigner" verify --print-certs "cikti/$ASSET" | grep -i "certificate DN\|SHA-256"
+          unzip -l "cikti/$ASSET" | grep -E "assets/www/(index.html|js/telefon.js|js/player.js)"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          name: apk
+          path: cikti/
+
+  dene:
+    needs: derle
+    if: needs.derle.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 31, profil: pixel_3a }
+          - { api: 34, profil: pixel_7 }
+          - { api: 35, profil: pixel_tablet }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v5
+        with:
+          name: apk
+          path: cikti
+
+      - name: Deneme yayınlarını hazırla
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+          bash telefon/test/yayinlar.sh telefon/test/media
+
+      - name: Sanal telefon için hızlandırma
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Sanal telefonda dene
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profil }}
+          ram-size: 3072M
+          disk-size: 4096M
+          disable-animations: true
+          script: node telefon/test/deneme.mjs cikti ekranlar
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekranlar-${{ matrix.api }}
+          path: ekranlar/
+          if-no-files-found: ignore
+
+  yayinla:
+    needs: [derle, dene]
+    if: needs.derle.outputs.upload == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VER: ${{ needs.derle.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: apk
+          path: cikti
+
+      - name: Sürüm sayfasına ekle
+        run: |
+          gh release upload "$VER" "cikti/$ASSET" --clobber
+          TYPE="$(gh api "repos/$GH_REPO/releases/tags/$VER" --jq ".assets[] | select(.name == \"$ASSET\") | .content_type")"
+          echo "Dosya türü: $TYPE"
+          # Telefonlar dosyayı bu tür sayesinde uygulama olarak tanır
+          if [ "$TYPE" != "application/vnd.android.package-archive" ]; then
+            gh release delete-asset "$VER" "$ASSET" --yes
+            gh api --method POST -H "Content-Type: application/vnd.android.package-archive" \
+              "https://uploads.github.com/repos/$GH_REPO/releases/$(gh api "repos/$GH_REPO/releases/tags/$VER" --jq .id)/assets?name=$ASSET" --input "cikti/$ASSET" --jq '.name + " " + .content_type'
+          fi
+          BODY="$(gh release view "$VER" --json body --jq .body)"
+          if ! printf '%s' "$BODY" | grep -q 'Android telefon'; then
+            gh release edit "$VER" --notes "$BODY
+          **Android telefon / tablet:** $ASSET dosyasını telefonda indirip açın (bir kez \"bu kaynaktan yüklemeye izin ver\" istenir)."
+          fi

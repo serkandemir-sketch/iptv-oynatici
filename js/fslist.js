@@ -4,7 +4,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  if ((App.tv && App.tv.on) || window.MimiIOS) return; // TV ve iPhone kendi oynatıcısını kullanır
+  if ((App.tv && App.tv.on) || window.MimiIOS || window.MimiPhone) return; // TV, iPhone ve Android telefon kendi oynatıcısını kullanır
   const video = App.player.video, wrap = video.parentElement;
   const ROW = 72;
 

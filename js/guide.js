@@ -78,12 +78,12 @@
           (live || !future) && el('button', { class: 'btn primary', onclick: () => { App.modal.close(); App.player.play(ch); App.view.show('live'); } }, '▶ Kanalı aç'),
           App.catchup.can(ch, p) && el('button', { class: 'btn primary', onclick: () => { App.modal.close(); App.catchup.play(ch, p); App.view.show('live'); } },
             live ? '⏮ Baştan izle' : '⟲ Geçmiş yayını izle'),
-          live && el('button', { class: 'btn', onclick: () => { App.modal.close(); App.reminders.add(ch, p, 'record'); } }, '⏺ Bitene kadar kaydet'),
+          live && !window.MimiPhone && el('button', { class: 'btn', onclick: () => { App.modal.close(); App.reminders.add(ch, p, 'record'); } }, '⏺ Bitene kadar kaydet'),
           future && !r && el('button', { class: 'btn primary', onclick: () => { App.reminders.add(ch, p, 'remind'); App.modal.close(); } }, '🔔 Hatırlat'),
-          future && !r && el('button', { class: 'btn', onclick: () => { App.reminders.add(ch, p, 'record'); App.modal.close(); } }, '⏺ Zamanlı kaydet'),
+          future && !r && !window.MimiPhone && el('button', { class: 'btn', onclick: () => { App.reminders.add(ch, p, 'record'); App.modal.close(); } }, '⏺ Zamanlı kaydet'),
           r && el('button', { class: 'btn danger', onclick: () => { App.reminders.remove(ch, p); App.modal.close(); } },
             r === 'record' ? (App.reminders.find(ch, p).rule ? 'Bu yayını kaydetme' : 'Zamanlı kaydı iptal et') : 'Hatırlatıcıyı kaldır'),
-          (live || future) && !App.tv.on && (rule
+          (live || future) && !App.tv.on && !window.MimiPhone && (rule
             ? el('button', { class: 'btn danger', onclick: () => { App.reminders.removeRule(rule.id); App.modal.close(); App.toast('Tekrarlayan kayıt kaldırıldı.'); } }, '🔁 Tekrarlayan kaydı kaldır')
             : el('button', { class: 'btn', onclick: () => G.repeat(ch, p) }, '🔁 Tekrarlayan kayıt'))),
         rule && el('p', { class: 'muted small' }, `🔁 Tekrarlayan kayıt açık: ${App.reminders.MODES[rule.mode].toLocaleLowerCase('tr')}.`));

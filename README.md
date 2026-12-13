@@ -74,6 +74,20 @@ Uygulama App Store'da değildir; **MimiTV-iPhone.ipa** dosyası kendi Apple hesa
 5. Listeleri telefonda yeniden ekleyin ya da bilgisayardaki yedeği (Ayarlar → Yedekleme) telefona aktarın.
    Yayınlar telefonun içindeki VLC oynatıcıyla açılır; canlıda sağa/sola kaydırarak kanal değiştirilir.
 
+## Android telefon ve tablete kurulum
+
+1. Telefonun tarayıcısında **[sürüm sayfasını](https://github.com/serkandemir-sketch/iptv-oynatici/releases/latest)** açıp
+   **MimiTV-Telefon.APK** dosyasına dokunun, inince açın. (Doğrudan adres:
+   `github.com/serkandemir-sketch/iptv-oynatici/releases/latest/download/MimiTV-Telefon.APK`)
+2. Telefon "bu kaynaktan yüklemeye izin ver" diye sorar; izin verip **Yükle**'ye basın. (Google Play Protect uyarırsa: **Yine de yükle**.)
+3. Listelerinizi aktarın: telefonda açılan **💻 Bilgisayardan liste al** penceresindeki PIN'i, bilgisayardaki MimiTV'de
+   **Ayarlar → Yedekleme → 📺 TV'ye gönder** bölümüne yazın (ikisi aynı Wi-Fi ağında olmalı). Listeyi elle de ekleyebilirsiniz.
+4. **Oynatıcı:** ekrana dokununca düğmeler görünür. Canlıda sola/sağa kaydırınca kanal değişir, ☰ kanal listesini açar.
+   Filmde sağa/sola çift dokunuş 10 sn ileri/geri; solda yukarı/aşağı kaydırma parlaklık, sağda ses. Ev tuşuna basınca yayın küçük pencerede sürer.
+
+Uygulama yeni sürümleri kendiliğinden bulur ve "Şimdi yükle" ile günceller. Telefonda canlı yayın kaydı ve çoklu ekran yoktur;
+indirilen filmler telefonun **İndirilenler → MimiTV** klasörüne iner. Android 6.0 ve üzeri gerekir.
+
 ## Android TV'ye kurulum
 
 1. **IPTV-Oynatici-TV.apk** dosyasını TV'ye kurun. En kolayı TV'deki **Downloader** uygulamasıdır; adres:
@@ -159,6 +173,11 @@ Android TV APK'sı ayrı bir iş akışıyla (`android-tv.yml`) derlenip aynı s
 depoda bir kez `ANDROID_KEYSTORE_B64` gizli ayarı (imza anahtarının base64 hali) tanımlanmalıdır; anahtar
 hep aynı kalmalıdır, yoksa kurulu TV uygulamaları güncellenemez.
 
+Telefon uygulaması (`telefon/`) `telefon.yml` ile derlenir, sanal telefonlarda denenir (`telefon/test/deneme.mjs`) ve
+TV uygulamasından sonra aynı sürüm sayfasına **MimiTV-Telefon.APK** adıyla eklenir.
+**Dosya adı büyük harfle `.APK` bitmelidir:** kurulu TV uygulamaları sayfadaki küçük harfli `.apk` ile biten son dosyayı indirir;
+küçük harfle yazılırsa TV'lere telefon uygulaması gider.
+
 
 1. `package.json` içindeki `version` değerini artırın (ör. `2.0.1`).
 2. Değişikliği `main` dalına gönderin.
@@ -185,6 +204,8 @@ js/radio.js       İnternet radyosu (radio-browser.info)
 js/today.js       Bugün sayfası
 js/kidscorner.js  Çocuk köşesi: oyunlar, ninni ve masal
 js/youtube.js     YouTube kısayolu
+js/telefon.js     Android telefon uygulaması köprüsü (dokunmatik, yerel oynatıcı, güncelleme)
+telefon/          Android telefon/tablet uygulaması
 remote.html       Telefondan yazma ve kumanda sayfası (TV uygulaması sunar)
 js/guide.js       Rehber ızgarası
 js/vod.js         Filmler ve diziler
@@ -205,5 +226,5 @@ build/icon.png    Uygulama simgesi
 ## Lisans
 
 MIT. Ayrıntılar için `LICENSE` dosyasına bakın. `js/lib/` içindeki hls.js ve mpegts.js
-kendi Apache 2.0 lisanslarıyla gelir. Windows uygulamasına eklenen FFmpeg ayrı bir programdır
+kendi Apache 2.0 lisanslarıyla gelir. Telefon uygulamasındaki FFmpeg ses çözücüsü (Jellyfin media3-ffmpeg-decoder) GPL 3.0 lisanslıdır. Windows uygulamasına eklenen FFmpeg ayrı bir programdır
 ve GPL 3.0 lisansıyla gelir.

@@ -1,6 +1,12 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.8.0', [
+    '📱 Android telefon ve tablet uygulaması: sürüm sayfasındaki MimiTV-Telefon.APK dosyasını telefonda indirip kurun; yeni sürümleri kendisi bulur',
+    'Telefonda yayınlar uygulamanın kendi oynatıcısında açılır; telefonun çalamadığı sesler (MP2, AC-3) de çalışır',
+    'Kaydırarak kanal değiştirme, oynatıcıda kanal listesi, küçük pencerede izleme, kaldığın yerden devam',
+    'Listeleri telefona aktarma: telefonda "💻 Bilgisayardan liste al", bilgisayarda Ayarlar → Yedekleme → "📺 TV\'ye gönder"',
+  ]],
   ['2.7.5', [
     '⤢ Tam ekranda kanal listesi (bilgisayar): C tuşu, ekranın sol kenarı veya ☰ düğmesiyle açılır; her kanalda şimdiki ve sonraki program görünür, tam ekrandan çıkmadan kanal değişir',
     'Listede ↑/↓ ile seçin, Enter ile izleyin; harf yazınca kanal araması yapılır, kategori listeden değiştirilebilir',
