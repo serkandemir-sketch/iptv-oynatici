@@ -1,6 +1,12 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.8.2', [
+    '📱 iPhone\'a listeleri bilgisayardan aktarma: iPhone\'da Ayarlar → "💻 Bilgisayardan liste al", bilgisayarda Ayarlar → Yedekleme → "📺 TV\'ye / 📱 telefona gönder"; PIN yazınca listeler, favoriler ve ayarlar iPhone\'a geçer',
+    'iPhone uygulaması ilk açılışta liste yoksa bu pencereyi kendiliğinden gösterir',
+    'Bilgisayardaki gönder penceresi artık TV\'nin yanında Android telefonu ve iPhone\'u da bulur',
+    'iPhone uygulamasının bazı iOS sürümlerinde açılır açılmaz kapanma sorunu giderildi',
+  ]],
   ['2.8.1', [
     '🛣️ Yol iyileştirme (bilgisayar): sağlayıcınızın sunucusu AS211484 ağındaysa (ör. up1.live), o ağın Reroute aracıyla evinize en hızlı gelen hat seçilir',
     'Her gün kendiliğinden yenilenir; hız ölçümü haftada bir, yayın izlemiyorken yapılır (her hatta 6 saniye, kota harcamaz)',
