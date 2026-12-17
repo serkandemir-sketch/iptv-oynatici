@@ -101,20 +101,38 @@
   /* ---------- Sessiz yayını algıla ---------- */
   App.on('play', (it) => {
     stop();
-    F.checkedFor = null; F.dur = 0;
+    F.checkedFor = null; F.dur = 0; F.probed = null;
   });
   // Sesinin çalmadığı daha önce görülen dosya doğrudan dönüştürülerek açılır (önce tarayıcıda denenip vakit kaybedilmez)
   const start0 = P.start.bind(P);
+  const GOOD = /^(aac|mp3|opus|vorbis|flac)$/i; // tarayıcının çalabildiği sesler
+  function startFixed(p, it) {
+    const t = p.resumeFrom(it);
+    p.started = true; F.checkedFor = it;
+    start(t); loadInfo();
+    if (t) App.toast(`Kaldığınız yerden (${App.fmtDur(t)}) devam ediliyor.`, { action: 'Baştan başla', onAction: () => seek(0) });
+  }
   P.start = function () {
     const it = this.item;
-    if (!F.on && isVod(it) && F.forced.has(it.url) && App.net.useProxy && App.net.ffmpeg) {
-      const t = this.resumeFrom(it);
-      this.started = true; F.checkedFor = it;
-      start(t); loadInfo();
-      if (t) App.toast(`Kaldığınız yerden (${App.fmtDur(t)}) devam ediliyor.`, { action: 'Baştan başla', onAction: () => seek(0) });
-      return;
-    }
-    return start0();
+    if (F.on || !isVod(it) || !App.net.useProxy || !App.net.ffmpeg || this.idx > 0) return start0();
+    if (F.forced.has(it.url)) return startFixed(this, it);
+    if (F.probed === it) return start0();
+    // Açmadan önce ses biçimine bak: çalınamayan sesse sessiz açıp sonra dönmek yerine baştan dönüştür
+    F.probed = it;
+    const gen = this.gen, ua = App.prefs.get('userAgent', '');
+    this.status('Ses biçimine bakılıyor…');
+    Promise.race([
+      fetch('api/vodprobe?url=' + encodeURIComponent(it.url) + (ua ? '&ua=' + encodeURIComponent(ua) : ''), { cache: 'no-store' }).then((r) => r.json()),
+      new Promise((r) => setTimeout(() => r({}), 10000)),
+    ]).catch(() => ({})).then((j) => {
+      if (gen !== this.gen || this.item !== it) return;
+      if (j.duration) F.dur = j.duration;
+      if (j.audio && !GOOD.test(j.audio)) {
+        this.note && this.note(`Ses biçimi ${j.audio.toUpperCase()}: dönüştürülerek oynatılıyor`);
+        remember(it.url); return startFixed(this, it);
+      }
+      start0();
+    });
   };
   // Oynatıcının kendi kaydı bu kipte süre bilinmediği için yanlış olabilir: kaydı burası yapar
   const save0 = P.saveProgress.bind(P);
