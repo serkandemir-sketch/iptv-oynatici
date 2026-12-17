@@ -251,6 +251,52 @@ function live(target, ua, req, res, { slot = '0', once = false } = {}) {
   setTimeout(run, prev ? 400 : 0);
 }
 
+/* ---------- Film/dizi ses dönüştürme ----------
+ * Tarayıcının çözemediği sesler (AC-3, E-AC-3, DTS…) için: görüntü olduğu gibi kopyalanır, ses AAC'ye çevrilir,
+ * parça parça MP4 olarak oynatıcıya akar. İleri/geri sarmada ?t= ile o saniyeden yeniden başlatılır.
+ * Sağlayıcıya tek bağlantı açılır (önceki dönüştürme kapatılır). */
+let vodProc = null;
+const vodInfo = new Map(); // adres → { duration, audio, video }
+function vodfix(target, ua, t, res) {
+  let url;
+  try { url = new URL(target); } catch { return fail(res, 400, 'Geçersiz adres'); }
+  if (!/^https?:$/.test(url.protocol)) return fail(res, 400, 'Yalnızca http/https desteklenir');
+  const bin = ffmpegPath();
+  if (!bin) return fail(res, 501, 'FFmpeg bulunamadı');
+  if (vodProc) { try { vodProc.kill('SIGKILL'); } catch {} vodProc = null; }
+  const args = ['-hide_banner', '-loglevel', 'info', '-nostdin',
+    '-user_agent', ua || 'Mozilla/5.0',
+    '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '5', '-rw_timeout', '20000000',
+    ...(t > 0 ? ['-ss', String(t)] : []),
+    '-i', url.href,
+    '-map', '0:v:0?', '-map', '0:a:0?', '-sn', '-dn',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
+    '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-frag_duration', '1000000',
+    'pipe:1'];
+  const proc = (vodProc = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }));
+  const info = vodInfo.get(url.href) || {};
+  let err = '';
+  proc.stderr.on('data', (d) => {
+    err += d.toString(); if (err.length > 20000) err = err.slice(-20000);
+    const m = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(err);
+    if (m && !info.duration) info.duration = +m[1] * 3600 + +m[2] * 60 + +m[3];
+    const a = /Stream #0:\d+[^:]*: Audio: (\w+)/.exec(err); if (a) info.audio = a[1];
+    const v = /Stream #0:\d+[^:]*: Video: (\w+)/.exec(err); if (v) info.video = v[1];
+    vodInfo.set(url.href, info);
+  });
+  proc.stdout.on('data', (d) => {
+    if (!res.headersSent) res.writeHead(200, { 'content-type': 'video/mp4', 'cache-control': 'no-store' });
+    if (!res.write(d)) { proc.stdout.pause(); res.once('drain', () => proc.stdout.resume()); }
+  });
+  proc.on('error', () => {});
+  proc.on('close', (code) => {
+    if (vodProc === proc) vodProc = null;
+    if (!res.headersSent) { info.error = (err.split('\n').filter((l) => /error|invalid|not found|denied|refused|forbidden/i.test(l)).pop() || 'kod ' + code).trim().slice(0, 200); return fail(res, 502, 'Dönüştürme başlatılamadı: ' + info.error); }
+    res.end();
+  });
+  res.on('close', () => { try { proc.kill('SIGKILL'); } catch {} });
+}
+
 /* ---------- Çevrim içi altyazı (OpenSubtitles.com) ----------
  * Kullanıcının kendi ücretsiz API anahtarıyla çalışır. Altyazı indirilip tarayıcının
  * oynatabildiği WebVTT biçimine çevrilir; Türkçe altyazılardaki eski kodlama (Windows-1254) düzeltilir.
@@ -413,6 +459,8 @@ function createServer(root = ROOT) {
     if (u.pathname === '/api/livelog') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(liveLog)); }
     if (u.pathname.startsWith('/api/subs/')) return subs(u, req, res);
     if (u.pathname === '/api/reroute') return require('./reroute').handle(u, res);
+    if (u.pathname === '/vodfix') return vodfix(u.searchParams.get('url') || '', u.searchParams.get('ua') || '', Math.max(0, Number(u.searchParams.get('t')) || 0), res);
+    if (u.pathname === '/api/vodinfo') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(vodInfo.get(u.searchParams.get('url') || '') || {})); }
     if (u.pathname === '/api/probe') return probe(u.searchParams.get('url') || '', u.searchParams.get('ua') || req.headers['user-agent'] || '', res);
     if (u.pathname === '/proxy') return proxy(u.searchParams.get('url') || '', req, res, u.searchParams.get('ua') || '');
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'İzin verilmiyor');

@@ -1,6 +1,11 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.8.3', [
+    '🔊 Sesi gelmeyen dizi ve filmler (bilgisayar): tarayıcının çalamadığı sesler (AC-3, E-AC-3, DTS) artık otomatik algılanır ve program sesi anında dönüştürerek oynatır',
+    'Bu kipte alttaki çubukla ileri/geri sarma, ±10/30 saniye atlama ve ses ayarı yapılır; kaldığın yerden devam ve sonraki bölüme geçme çalışır',
+    'Sesi çalmadığı görülen bölüm bir dahaki sefere doğrudan dönüştürülerek açılır',
+  ]],
   ['2.8.2', [
     '📱 iPhone\'a listeleri bilgisayardan aktarma: iPhone\'da Ayarlar → "💻 Bilgisayardan liste al", bilgisayarda Ayarlar → Yedekleme → "📺 TV\'ye / 📱 telefona gönder"; PIN yazınca listeler, favoriler ve ayarlar iPhone\'a geçer',
     'iPhone uygulaması ilk açılışta liste yoksa bu pencereyi kendiliğinden gösterir',

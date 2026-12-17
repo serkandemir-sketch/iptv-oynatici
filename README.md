@@ -35,6 +35,7 @@ Tüm özellikler açık ve ücretsizdir; deneme süresi veya kilit yoktur.
 | **Tam ekranda kanal listesi** *(bilgisayar)* | Tam ekranda `C` tuşu veya sol kenar: şimdi/sonra programlarıyla kanal listesi; tam ekrandan çıkmadan kanal değiştirme. |
 | **Daha sonra izle ve İzlendi** | Film ve dizileri kendi listenize ekleyin; sonuna kadar izlenenler kendiliğinden ✓ İzlendi olur. |
 | **Yol iyileştirme** *(bilgisayar)* | Sağlayıcının sunucusu AS211484 ağındaysa, o ağın [Reroute aracıyla](https://reroute.as211484.net/) evinize en hızlı gelen hat her gün otomatik seçilir. |
+| **Sesi gelmeyen dizi/filmler** *(bilgisayar)* | Tarayıcının çalamadığı sesler (AC-3, E-AC-3, DTS) otomatik algılanır ve program sesi anında dönüştürerek oynatır. |
 | **Ebeveyn kilidi** | PIN ile kategori kilitleme; yetişkin içerikler otomatik kilitlenir. |
 | **Kanal düzenleme** | Sağ tık ile yeniden adlandırma, gizleme, kategori sıralama ve favori klasörleri. |
 | **Sınırsız favori** | Kanal, film ve dizileri favorilere ekleyin. |

@@ -720,3 +720,14 @@ html.phone .heart { min-width: 44px; min-height: 44px; }
 html.phone .lt-ch .more { visibility: visible; opacity: 1; min-width: 40px; min-height: 44px; }
 html.phone .tv-pair ol { margin: 8px 0 14px; padding-left: 22px; }
 html.ios .tv-code b { font-size: clamp(15px, 4.6vw, 30px); white-space: nowrap; }
+
+/* Film/dizi ses dönüştürme kipinin denetim çubuğu */
+.vf-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: linear-gradient(transparent, #000c 45%); color: #fff; opacity: 0; transition: opacity .2s; }
+.vf-bar.show, .vf-bar:hover, .vf-bar:focus-within { opacity: 1; }
+.vf-bar[hidden] { display: none; }
+.vf-bar .icon { background: none; border: 0; color: #fff; font-size: 17px; cursor: pointer; padding: 4px 6px; min-width: 34px; }
+.vf-bar input[type=range] { flex: 1; accent-color: var(--accent, #e50914); min-width: 80px; }
+.vf-bar input.vf-vol { flex: 0 0 90px; min-width: 0; }
+.vf-time { font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.vf-tag { font-size: 11px; opacity: .7; white-space: nowrap; }
+@media (max-width: 700px) { .vf-tag { display: none; } }
