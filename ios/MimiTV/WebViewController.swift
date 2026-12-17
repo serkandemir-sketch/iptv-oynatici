@@ -81,9 +81,12 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
         case "pairStart":
             pair.onImport = { [weak self] text, done in
                 guard let self = self else { return done(false) }
-                self.web.callAsyncJavaScript("return await App.ios.importBackup(t)", arguments: ["t": text], in: nil, in: .page) { r in
-                    if case .success(let v) = r, let ok = v as? Bool { done(ok) } else { done(false) }
-                }
+                // Yedeği önce burada denetle, sonra sayfaya ver (tüm iOS sürümlerinde çalışan yol)
+                guard let d = text.data(using: .utf8),
+                      let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], o["app"] as? String == "iptv-player",
+                      let lit = try? JSONSerialization.data(withJSONObject: [text]),
+                      let arr = String(data: lit, encoding: .utf8) else { return done(false) }
+                self.web.evaluateJavaScript("window.App && App.ios && App.ios.importBackup(\(arr)[0]), true") { _, err in done(err == nil) }
             }
             let info = pair.start()
             if let d = try? JSONSerialization.data(withJSONObject: info), let s = String(data: d, encoding: .utf8) {
