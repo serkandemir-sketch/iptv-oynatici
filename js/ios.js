@@ -153,6 +153,6 @@
   };
   // İlk açılış: liste yoksa bilgisayardan alma penceresini göster
   window.addEventListener('load', () => setTimeout(() => {
-    if (I.testPair || (!I.testList && !(App.sources.lists || []).length && !$('#modal').open)) S.showPair();
+    if ((I.testPair && !sessionStorage.getItem('pairTested') && (sessionStorage.setItem('pairTested', '1'), true)) || (!I.testList && !(App.sources.lists || []).length && !$('#modal').open)) S.showPair();
   }, 2000));
 })();

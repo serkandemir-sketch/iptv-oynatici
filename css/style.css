@@ -719,3 +719,4 @@ html.phone .heart { min-width: 44px; min-height: 44px; }
 }
 html.phone .lt-ch .more { visibility: visible; opacity: 1; min-width: 40px; min-height: 44px; }
 html.phone .tv-pair ol { margin: 8px 0 14px; padding-left: 22px; }
+html.ios .tv-code b { font-size: clamp(18px, 6vw, 34px); word-break: break-all; }

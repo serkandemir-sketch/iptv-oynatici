@@ -91,7 +91,8 @@ jobs:
           xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/MimiTV.app
           mkdir -p ../shots
           # Deneme listesi: herkese açık deneme yayınları (HLS ve MPEG-TS)
-          SIMCTL_CHILD_MIMI_TEST_LIST="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/ios/test/test.m3u" \
+          (cd test && nohup python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &); sleep 1
+          SIMCTL_CHILD_MIMI_TEST_LIST="http://127.0.0.1:8765/test.m3u" \
             xcrun simctl launch "$UDID" com.marcopasa.mimitv
           sleep 12; xcrun simctl io "$UDID" screenshot ../shots/1-acilis.png
           sleep 25; xcrun simctl io "$UDID" screenshot ../shots/2-oynatici.png
@@ -103,7 +104,7 @@ jobs:
           sleep 10; xcrun simctl io "$UDID" screenshot ../shots/4-pin.png
           curl -s --max-time 5 http://127.0.0.1:38517/api/hello | tee ../shots/pair.txt || true; echo >> ../shots/pair.txt
           curl -s --max-time 5 -X POST "http://127.0.0.1:38517/api/import?pin=0000" -d '{}' | tee -a ../shots/pair.txt || true; echo >> ../shots/pair.txt
-          M3U="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/ios/test/test.m3u"
+          M3U="http://127.0.0.1:8765/test.m3u"
           printf '{"app":"iptv-player","prefs":{"iptv.activeList":"\\"yd1\\""},"lists":[{"id":"yd1","name":"Bilgisayardan gelen","type":"m3u","url":"%s"}]}' "$M3U" > /tmp/yedek.json
           curl -s --max-time 15 -X POST -H 'content-type: text/plain' --data-binary @/tmp/yedek.json "http://127.0.0.1:38517/api/import?pin=4321" | tee -a ../shots/pair.txt || true; echo >> ../shots/pair.txt
           sleep 8; xcrun simctl io "$UDID" screenshot ../shots/5-aktarildi.png
