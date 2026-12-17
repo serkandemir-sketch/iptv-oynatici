@@ -113,7 +113,7 @@
         : el('div', { class: 'tv-pair' },
           el('ol', {},
             el('li', {}, 'Bilgisayarda MimiTV\'yi açın (iPhone ile aynı Wi-Fi ağında olmalı).'),
-            el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye gönder" düğmesine basın. iPhone listede görünür.'),
+            el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye / 📱 telefona gönder" düğmesine basın. iPhone listede görünür.'),
             el('li', {}, 'Aşağıdaki PIN\'i yazıp "Gönder"e basın. Bu sırada iPhone\'u kilitlemeyin, uygulamadan çıkmayın.')),
           el('div', { class: 'tv-code' },
             el('div', {}, el('small', {}, 'PIN'), el('b', {}, p.pin)),

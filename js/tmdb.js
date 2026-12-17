@@ -151,7 +151,7 @@
           el('li', {}, 'Anahtarı aşağıya yapıştırıp Kaydet\'e basın.')),
         el('div', { class: 'm-actions' }, key, el('button', { class: 'btn primary', onclick: save }, 'Kaydet')),
         msg,
-        el('p', { class: 'muted small' }, (App.tv && App.tv.on) ? 'İpucu: anahtarı bilgisayardaki MimiTV\'ye girip "📺 TV\'ye gönder" ile aktarabilir ya da 📱 Telefondan kumanda ile yazabilirsiniz.' : 'Anahtar, "📺 TV\'ye gönder" ile TV\'ye de aktarılır.'),
+        el('p', { class: 'muted small' }, (App.tv && App.tv.on) ? 'İpucu: anahtarı bilgisayardaki MimiTV\'ye girip "📺 TV\'ye / 📱 telefona gönder" ile aktarabilir ya da 📱 Telefondan kumanda ile yazabilirsiniz.' : 'Anahtar, "📺 TV\'ye / 📱 telefona gönder" ile TV\'ye de aktarılır.'),
         el('p', { class: 'muted tiny' }, 'Bu ürün TMDB API\'sini kullanır ancak TMDB tarafından onaylanmamıştır.'));
     },
   });

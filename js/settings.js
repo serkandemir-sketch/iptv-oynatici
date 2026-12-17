@@ -159,18 +159,18 @@
         if (!r.ok) throw new Error(j.error || 'TV yanıtı: HTTP ' + r.status);
         App.prefs.set('tvAddr', a.replace(/:38517$/, ''));
         msg.textContent = '';
-        App.modal.close(); App.toast('Listeler TV\'ye gönderildi. TV\'de program kendiliğinden yenilenecek.');
+        App.modal.close(); App.toast('Listeler gönderildi. Cihazda program kendiliğinden yenilenecek.');
       } catch (e) {
         msg.textContent = e.name === 'AbortError' || e instanceof TypeError
-          ? 'TV\'ye ulaşılamadı. TV uygulaması açık mı, adres doğru mu ve bilgisayarla TV aynı ağda mı?' : e.message;
+          ? 'Cihaza ulaşılamadı. Uygulama açık mı, adres doğru mu ve bilgisayarla aynı ağda mı?' : e.message;
       }
     };
     const scan = async () => {
-      found.replaceChildren(el('p', { class: 'muted' }, '🔎 Ağda TV aranıyor…'));
+      found.replaceChildren(el('p', { class: 'muted' }, '🔎 Ağda TV ve telefon aranıyor…'));
       let tvs = [];
       try { tvs = (await (await fetch('api/tvscan', { cache: 'no-store' })).json()).tvs || []; } catch {}
       if (!tvs.length) {
-        found.replaceChildren(el('p', { class: 'small' }, 'TV bulunamadı. TV\'de MimiTV açık mı, TV ile bilgisayar aynı ağda mı?'),
+        found.replaceChildren(el('p', { class: 'small' }, 'Cihaz bulunamadı. TV\'de MimiTV açık mı? Telefon / iPhone\'da Ayarlar → "💻 Bilgisayardan liste al" penceresi açık mı? Hepsi bilgisayarla aynı Wi-Fi ağında mı?'),
           el('button', { class: 'btn', onclick: scan }, '🔎 Tekrar ara'));
         return;
       }
@@ -179,18 +179,18 @@
       found.replaceChildren(...tvs.map((tv) => {
         const p = el('input', { placeholder: 'PIN', inputmode: 'numeric', maxlength: '4', style: 'width:90px' });
         return el('div', { class: 'line' },
-          el('div', { class: 'row-text' }, el('b', {}, '📺 ' + (tv.name || 'TV')), el('small', {}, tv.ip + (tv.open ? '' : ' · TV ekranındaki PIN gerekli'))),
+          el('div', { class: 'row-text' }, el('b', {}, (/^(iPhone|Telefon)/.test(tv.name || '') ? '📱 ' : '📺 ') + (tv.name || 'TV')), el('small', {}, tv.ip + (tv.open ? '' : ' · cihaz ekranındaki PIN gerekli'))),
           !tv.open && p, el('button', { class: 'btn primary', onclick: () => send(tv.ip, p.value) }, 'Gönder'));
       }));
     };
     pin.onkeydown = (e) => e.key === 'Enter' && send(addr.value, pin.value);
-    App.modal.open(el('h2', {}, '📺 Listeleri TV\'ye gönder'),
-      el('p', { class: 'small' }, 'TV\'de MimiTV uygulamasını açın. TV, bilgisayarla aynı ev ağındaysa kendiliğinden bulunur.'),
+    App.modal.open(el('h2', {}, '📺 Listeleri TV\'ye / 📱 telefona gönder'),
+      el('p', { class: 'small' }, 'TV\'de MimiTV uygulamasını açın; telefon veya iPhone\'da Ayarlar → "💻 Bilgisayardan liste al" penceresini açın. Bilgisayarla aynı ev ağındaysa kendiliğinden bulunur.'),
       found, msg,
       el('details', {}, el('summary', { class: 'small' }, 'TV bulunamazsa: adresi elle yazın'),
         el('p', { class: 'muted small' }, 'Adres ve PIN, TV\'deki uygulamada görünür (Ayarlar → TV uygulaması → Bilgisayardan liste aktar).'),
         el('div', { class: 'm-actions' }, addr, pin, el('button', { class: 'btn', onclick: () => send(addr.value, pin.value) }, 'Gönder'))),
-      el('p', { class: 'muted small' }, 'Listeleriniz, favorileriniz ve ayarlarınız yalnızca ev ağınızın içinden, doğrudan TV\'ye gider.'));
+      el('p', { class: 'muted small' }, 'Listeleriniz, favorileriniz ve ayarlarınız yalnızca ev ağınızın içinden, doğrudan cihaza gider.'));
     scan();
   }
 
@@ -215,7 +215,7 @@
           setTimeout(() => URL.revokeObjectURL(u), 5000);
         } }, '⬇ Yedeği indir'),
         el('button', { class: 'btn', onclick: () => file.click() }, '⬆ Yedekten geri yükle'),
-        !(App.tv && App.tv.on) && el('button', { class: 'btn primary', onclick: sendToTv }, '📺 TV\'ye gönder'), file));
+        !(App.tv && App.tv.on) && el('button', { class: 'btn primary', onclick: sendToTv }, '📺 TV\'ye / 📱 telefona gönder'), file));
   }
 
   function aboutPanel() {

@@ -487,7 +487,7 @@
     return el('div', { class: 'tv-pair' },
       el('ol', {},
         el('li', {}, 'Bilgisayardaki MimiTV\'yi açın (TV ile aynı ev ağında olmalı).'),
-        el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye gönder" düğmesine basın. TV kendiliğinden bulunur.'),
+        el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye / 📱 telefona gönder" düğmesine basın. TV kendiliğinden bulunur.'),
         el('li', {}, 'TV bulunamazsa açılan pencereye şunları yazın:')),
       el('div', { class: 'tv-code' },
         el('div', {}, el('small', {}, 'TV adresi'), el('b', {}, p.ip + (p.port !== 38517 ? ':' + p.port : ''))),
