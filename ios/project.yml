@@ -43,7 +43,7 @@ targets:
           NSAllowsArbitraryLoadsForMedia: true
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: Listeleri aynı ağdaki MimiTV TV uygulamasına göndermek için.
+        NSLocalNetworkUsageDescription: Listelerinizi aynı Wi-Fi ağındaki bilgisayarda çalışan MimiTV programından almak için.
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:

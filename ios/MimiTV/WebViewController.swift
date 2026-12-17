@@ -12,6 +12,7 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
 final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
     private let port: UInt16
     private var web: WKWebView!
+    private let pair = PairServer()
 
     init(port: UInt16) { self.port = port; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError() }
@@ -31,6 +32,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
         var info: [String: Any] = ["version": AppInfo.version]
         if let e = AppInfo.expires { info["expires"] = ISO8601DateFormatter().string(from: e) }
         if let t = ProcessInfo.processInfo.environment["MIMI_TEST_LIST"] ?? UserDefaults.standard.string(forKey: "mimiTestList") { info["testList"] = t }
+        if ProcessInfo.processInfo.environment["MIMI_TEST_PAIR"] != nil { info["testPair"] = true }
         let json = (try? JSONSerialization.data(withJSONObject: info)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         ucc.addUserScript(WKUserScript(source: "window.MimiIOS = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController = ucc
@@ -76,6 +78,19 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
             }
             p.modalPresentationStyle = .fullScreen
             present(p, animated: true)
+        case "pairStart":
+            pair.onImport = { [weak self] text, done in
+                guard let self = self else { return done(false) }
+                self.web.callAsyncJavaScript("return await App.ios.importBackup(t)", arguments: ["t": text], in: nil, in: .page) { r in
+                    if case .success(let v) = r, let ok = v as? Bool { done(ok) } else { done(false) }
+                }
+            }
+            let info = pair.start()
+            if let d = try? JSONSerialization.data(withJSONObject: info), let s = String(data: d, encoding: .utf8) {
+                web.evaluateJavaScript("window.App && App.ios && App.ios.pairInfo(\(s))", completionHandler: nil)
+            }
+        case "pairStop":
+            pair.stop()
         case "open":
             if let s = body["url"] as? String, let u = URL(string: s) { UIApplication.shared.open(u) }
         default: break

@@ -6,7 +6,7 @@
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mimi;
   const S = (App.ios = { on: !!(I && H) });
   if (!S.on) return;
-  const { el } = App;
+  const { el, $ } = App;
   document.documentElement.classList.add('ios');
   App.appVersion = I.version;
   const post = (m) => { try { H.postMessage(m); } catch {} };
@@ -96,6 +96,48 @@
   }
 
   /* ---------- Ayarlar bölümü ---------- */
+  /* ---------- Bilgisayardan liste alma ---------- */
+  // Bilgisayarda Ayarlar → Yedekleme → "📺 TV'ye gönder" iPhone'u da bulur (pencere açıkken, aynı Wi-Fi'de).
+  let pairing = false;
+  const endPair = () => { if (!pairing) return; pairing = false; post({ type: 'pairStop' }); };
+  S.showPair = () => {
+    pairing = true;
+    App.modal.open(el('h2', {}, '💻 → 📱 Listeleri bilgisayardan al'), el('p', { class: 'muted', id: 'iosPairBody' }, 'Hazırlanıyor…'));
+    post({ type: 'pairStart' });
+  };
+  /** Uygulama kapıyı açınca bilgileri gönderir. */
+  S.pairInfo = (p) => {
+    const box = document.getElementById('iosPairBody'); if (!box || !pairing) return;
+    box.replaceWith(!p.ip ? el('p', { class: 'warn' }, 'iPhone Wi-Fi ağına bağlı görünmüyor. Bilgisayarla aynı Wi-Fi ağına bağlanıp yeniden deneyin.')
+      : !p.ok ? el('p', { class: 'warn' }, 'Bağlantı açılamadı. Uygulamayı kapatıp yeniden açın.')
+        : el('div', { class: 'tv-pair' },
+          el('ol', {},
+            el('li', {}, 'Bilgisayarda MimiTV\'yi açın (iPhone ile aynı Wi-Fi ağında olmalı).'),
+            el('li', {}, 'Ayarlar → Yedekleme → "📺 TV\'ye gönder" düğmesine basın. iPhone listede görünür.'),
+            el('li', {}, 'Aşağıdaki PIN\'i yazıp "Gönder"e basın. Bu sırada iPhone\'u kilitlemeyin, uygulamadan çıkmayın.')),
+          el('div', { class: 'tv-code' },
+            el('div', {}, el('small', {}, 'PIN'), el('b', {}, p.pin)),
+            el('div', {}, el('small', {}, 'iPhone adresi'), el('b', {}, p.ip))),
+          el('p', { class: 'muted small' }, 'İlk seferde iPhone "yerel ağdaki aygıtları bulma" izni sorar; "İzin Ver"e basın. ' +
+            'Yanlışlıkla reddettiyseniz: Ayarlar → Gizlilik ve Güvenlik → Yerel Ağ → MimiTV\'yi açın.')));
+  };
+  $('#modal').addEventListener('close', endPair);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && pairing) App.modal.close(); });
+  // Cihaza özel ayarlar bilgisayardan alınmaz
+  const SKIP = ['seenVersion', 'view', 'profilePin', 'profile', 'kidsUsage', 'sleepAt', 'iosUpdateSeen'].map((k) => 'iptv.' + k);
+  S.importBackup = async (json) => {
+    try {
+      const j = JSON.parse(json);
+      if (j.app !== 'iptv-player') throw new Error('Bu bir yedek değil');
+      for (const [k, v] of Object.entries(j.prefs || {})) if (k.startsWith('iptv.') && !SKIP.includes(k)) localStorage.setItem(k, v);
+      await App.db.put('kv', j.lists || [], 'lists');
+      App.modal.close();
+      App.toast(`Bilgisayardan ${(j.lists || []).length} liste alındı, açılıyor…`, { timeout: 0 });
+      setTimeout(() => location.reload(), 1500);
+      return true;
+    } catch (e) { App.toast('Aktarım başarısız: ' + e.message); return false; }
+  };
+
   S.panel = () => {
     const d = S.daysLeft();
     return el('div', { class: 'panel' }, el('h2', {}, '📱 iPhone uygulaması'),
@@ -105,7 +147,12 @@
         'O zamana kadar bilgisayardan Sideloadly ile yeniden yükleyin; listeleriniz ve ayarlarınız silinmez.'),
       S.latest && newer(S.latest, I.version) && el('p', { class: 'warn' }, `Yeni sürüm hazır: ${S.latest}. Yeniden yüklerken yeni .ipa dosyasını kullanın.`),
       el('div', { class: 'm-actions' },
+        el('button', { class: 'btn primary', onclick: S.showPair }, '💻 Bilgisayardan liste al'),
         el('button', { class: 'btn', onclick: () => post({ type: 'open', url: `https://github.com/${REPO}/releases/latest` }) }, '⬇ Son sürümün sayfası')),
       el('p', { class: 'muted small' }, 'Yayınlar iPhone\'un içindeki VLC oynatıcısında açılır. Oynatıcıda ekrana dokununca düğmeler görünür; canlı yayında ◀ ▶ ile kanal değişir.'));
   };
+  // İlk açılış: liste yoksa bilgisayardan alma penceresini göster
+  window.addEventListener('load', () => setTimeout(() => {
+    if (I.testPair || (!I.testList && !(App.sources.lists || []).length && !$('#modal').open)) S.showPair();
+  }, 2000));
 })();

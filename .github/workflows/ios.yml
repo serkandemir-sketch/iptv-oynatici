@@ -97,6 +97,17 @@ jobs:
           sleep 25; xcrun simctl io "$UDID" screenshot ../shots/2-oynatici.png
           sleep 15; xcrun simctl io "$UDID" screenshot ../shots/3-oynatici.png
           xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "MimiTV"' --style compact 2>/dev/null | tail -n 200 > ../shots/log.txt || true
+          # Bilgisayardan liste alma: uygulamayı sabit PIN'le yeniden aç, bilgisayarın yaptığı gibi yedeği gönder
+          xcrun simctl terminate "$UDID" com.marcopasa.mimitv || true
+          SIMCTL_CHILD_MIMI_TEST_PAIR=1 SIMCTL_CHILD_MIMI_TEST_PIN=4321 xcrun simctl launch "$UDID" com.marcopasa.mimitv
+          sleep 10; xcrun simctl io "$UDID" screenshot ../shots/4-pin.png
+          curl -s --max-time 5 http://127.0.0.1:38517/api/hello | tee ../shots/pair.txt; echo >> ../shots/pair.txt
+          curl -s --max-time 5 -X POST "http://127.0.0.1:38517/api/import?pin=0000" -d '{}' | tee -a ../shots/pair.txt; echo >> ../shots/pair.txt
+          M3U="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/ios/test/test.m3u"
+          printf '{"app":"iptv-player","prefs":{"iptv.activeList":"\\"yd1\\""},"lists":[{"id":"yd1","name":"Bilgisayardan gelen","type":"m3u","url":"%s"}]}' "$M3U" > /tmp/yedek.json
+          curl -s --max-time 15 -X POST -H 'content-type: text/plain' --data-binary @/tmp/yedek.json "http://127.0.0.1:38517/api/import?pin=4321" | tee -a ../shots/pair.txt; echo >> ../shots/pair.txt
+          sleep 8; xcrun simctl io "$UDID" screenshot ../shots/5-aktarildi.png
+          grep -q '"ok":true' ../shots/pair.txt && echo "AKTARIM TAMAM" || { echo "::warning::iPhone'a aktarım denemesi başarısız"; cat ../shots/pair.txt; }
 
       - uses: actions/upload-artifact@v4
         if: always()
