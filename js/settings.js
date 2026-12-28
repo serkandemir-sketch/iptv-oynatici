@@ -2,7 +2,7 @@
 'use strict';
 (() => {
   const { $, el } = App;
-  const VERSION = '2.8.5';
+  const VERSION = '2.9.0';
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h2', {}, title), ...kids);
 
   function listsPanel() {
@@ -92,6 +92,15 @@
     fmt.value = App.prefs.get('xtFormat', 'm3u8');
     fmt.onchange = () => { App.prefs.set('xtFormat', fmt.value); App.toast('Değişiklik, liste yenilenince uygulanır.'); };
     return panel('Oynatma ve bağlantı',
+      ...(N.ffmpeg || App.tv?.native ? [
+        el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: App.smartLive.enabled(),
+          onchange: e => App.prefs.set('smartLive', e.target.checked) }), 'Akıllı yayın seçimi'),
+        el('p', { class: 'small' }, App.tv?.native ? 'Açılamayan kanallarda eşleşen alternatifleri dene.' :
+          'FFmpeg ile sık takılmalarda aynı kanalın alternatiflerini dene. İki dakika sonra ilk kaliteyi tekrar dene. Değişiklik bir sonraki kanal açılışında uygulanır.'),
+        ...(N.ffmpeg ? [el('button', { class: 'btn', onclick: () => {
+          App.prefs.set('liveHealth', {}); App.toast('Yayın geçmişi temizlendi.');
+        } }, 'Yayın performansı geçmişini temizle')] : [])
+      ] : []),
       el('p', { class: 'small' }, window.MimiPhone ? '✅ Yayınlar uygulamanın kendi oynatıcısında açılıyor: kopmalarda kendiliğinden yeniden bağlanır.' : N.ffmpeg
         ? '✅ Canlı yayınlar FFmpeg motoruyla oynatılıyor: kopmalarda kendiliğinden yeniden bağlanır, tüm yayın biçimlerini açar.'
         : 'ℹ️ FFmpeg bulunamadı; canlı yayınlar tarayıcı oynatıcısıyla açılıyor.'),

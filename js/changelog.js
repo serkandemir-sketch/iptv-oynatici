@@ -1,6 +1,11 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.9.0', [
+    'Windows FFmpeg canlı yayınlarında sık takılma olursa eşleşen başka bir kaynağa geçilir. Düşük kalitede iki dakika sorunsuz izledikten sonra ilk kalite bir kez daha denenir.',
+    'Yayın bilgisi ekranında etkin kaynak ve yerel performans geçmişi gösterilir. Oynatma ayarlarından geçmişi temizleyebilirsiniz.',
+    'Android TV, kanal açılamadığında eşleşen yedek yayınları da dener.',
+  ]],
   ['2.8.5', [
     'Windows canlı yayınlarında bağlantı dalgalanmalarına karşı oynatma öncesi tampon eklenir. Kanal açılışı birkaç saniye uzayabilir.',
     'Windows FFmpeg canlı yayınlarında otomatik hızlandırma kaldırıldı ve uzun kesintilerde yeniden bağlanma süresi kısaltıldı.',

@@ -55,7 +55,7 @@
       if (App.recorder.active) App.recorder.stop('Yayın değiştiği için kayıt durduruldu ve kaydedildi.');
       this.destroy();
       const gen = ++this.gen;
-      this.item = item; this.started = false; this.retries = 0; this.probeType = ''; this.log = [];
+      this.smart = null; this.item = item; this.started = false; this.retries = 0; this.probeType = ''; this.log = [];
       stage.classList.add('playing');
       const isLive = item.kind === 'live';
       stage.classList.toggle('theater', theater ?? (!isLive && App.view.current !== 'live'));
@@ -69,7 +69,8 @@
 
       // Canlı yayınlarda FFmpeg motoru: tek bağlantı, kopmada sessiz yeniden bağlanma, her biçim.
       if ((isLive || item.kind === 'catchup') && !item.local && App.net.useProxy && App.net.ffmpeg) {
-        const urls = [item.url, ...(item.alts || [])];
+        if (isLive && App.smartLive.enabled()) this.smart = App.smartLive.session(item);
+        const urls = this.smart?.urls || [item.url, ...(item.alts || [])];
         this.attempts = urls.map((url) => ({ url, engine: 'ffmpeg' }));
         for (const url of urls) for (const engine of this.enginesFor(url, item)) this.attempts.push({ url, engine });
         this.idx = 0;
@@ -131,6 +132,7 @@
       const gen = this.gen;
       const mine = () => gen === this.gen && this.attempts[this.idx] === a;
       const src = new URL(App.net.wrap(a.url), location.href).href;
+      if (a.engine !== 'ffmpeg') this.smart = null;
       this.engine = a.engine;
       this.note(`Başlatılıyor: ${ENGINE_NAME[a.engine]}`);
       this.status(this.idx ? 'Başka bir yöntemle deneniyor…' : 'Yükleniyor…');
@@ -147,12 +149,12 @@
           liveSync: false,
         }));
         m.on(mpegts.Events.ERROR, (type, detail, info) => {
-          if (!mine()) return;
+          if (!mine() || this.mts !== m) return;
           this.note(`Hata: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`);
           this.started ? this.reconnect() : this.fail();
         });
         m.on(mpegts.Events.LOADING_COMPLETE, () => {
-          if (!mine()) return;
+          if (!mine() || this.mts !== m) return;
           this.note('Yayın akışı sona erdi');
           if (this.item.kind === 'catchup' && this.started) return; // geçmiş yayın bitti: arabellekteki kısım oynamaya devam eder
           this.started ? this.reconnect() : this.fail();
@@ -178,7 +180,7 @@
         const type = this.probeType === 'flv' || /\.flv(\?|$)/i.test(a.url) ? 'flv' : 'mpegts';
         const m = (this.mts = mpegts.createPlayer({ type, isLive, url: src }, mpegtsConfig(isLive)));
         m.on(mpegts.Events.ERROR, (type, detail, info) => {
-          if (!mine()) return;
+          if (!mine() || this.mts !== m) return;
           this.note(`Hata: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`);
           if (/codec|unsupported/i.test(String(detail) + (info && info.msg))) return this.codecError();
           this.started ? this.reconnect() : this.fail();
@@ -197,6 +199,7 @@
     },
 
     bufferLive(m) {
+      const opened = performance.now();
       // Ölçüm ağdaki bayt hızına değil, oynatılabilir saniyelerin birikme hızına dayanır.
       let first = null, initial = 0;
       this.bufferTimer = setInterval(() => {
@@ -205,7 +208,14 @@
           return;
         }
         const b = video.buffered;
-        if (!b.length) return;
+        if (!b.length) {
+          if (this.smart?.list.length > 1 && performance.now() - opened >= 15000 && !App.recorder.active) {
+            this.note('15 saniyede veri alınamadı');
+            this.started = false;
+            this.fail();
+          }
+          return;
+        }
         const now = performance.now();
         const ahead = b.end(0) - Math.max(video.currentTime, b.start(0));
         if (first === null) { first = now; initial = ahead; }
@@ -224,11 +234,13 @@
       this.status('Bu kanalın ses veya görüntü biçimi bu oynatıcıda desteklenmiyor (ör. AC-3 ses).');
     },
     fail() {
+      this.smart?.mark(this, 'errors', false);
       if (this.idx < this.attempts.length - 1) { this.idx++; this.start(); }
       else { this.destroyEngine(); this.status('Bu yayın açılamadı. Bağlantıyı veya yayın adresini kontrol edin.'); }
     },
     reconnect() {
       if (this.reconnectTimer) return; // aynı anda gelen birden fazla hata tek yeniden bağlanma yapsın
+      if (this.smart?.mark(this, 'errors')) return;
       // Aynı yöntem görüntü veremeden iki kez koptuysa sıradaki yöntemi dene (ör. FFmpeg → tarayıcı oynatıcısı)
       if (this.retries >= 2 && this.idx < this.attempts.length - 1) {
         this.note('Bu yöntem görüntü vermedi, başka yöntem deneniyor');
@@ -247,7 +259,7 @@
 
     destroyEngine() {
       clearInterval(this.bufferTimer);
-      clearTimeout(this.stallTimer); clearTimeout(this.reconnectTimer); this.reconnectTimer = null;
+      clearTimeout(this.healthTimer); clearTimeout(this.stallTimer); clearTimeout(this.reconnectTimer); this.reconnectTimer = null;
       if (this.hls) { this.hls.destroy(); this.hls = null; }
       if (this.mts) { try { this.mts.pause(); this.mts.unload(); this.mts.detachMediaElement(); this.mts.destroy(); } catch {} this.mts = null; }
       video.removeAttribute('src'); video.load();
@@ -256,7 +268,7 @@
 
     close() {
       if (App.recorder.active) App.recorder.stop();
-      this.destroy(); this.item = null;
+      this.destroy(); this.smart = null; this.item = null;
       stage.classList.remove('playing', 'theater');
       this.updateInfo();
     },
@@ -327,9 +339,12 @@
     $('#btnLive').classList.toggle('behind', TS.behind);
     $('#btnLive').textContent = TS.behind ? `● CANLI  −${App.fmtDur(l)}` : '● CANLI';
   }
-  video.addEventListener('pause', () => { if (isLiveItem()) { TS.behind = true; tsUi(); } });
+  video.addEventListener('pause', () => {
+    if (isLiveItem()) { P.smart?.resetClock(); TS.behind = true; tsUi(); }
+  });
   setInterval(() => {
     if (!isLiveItem() || video.paused) return;
+    if (!TS.behind) P.smart?.tick(P);
     if (P.engine === 'ffmpeg') { if (video.playbackRate !== 1) video.playbackRate = 1; }
     else if (!TS.behind) video.playbackRate = lag() > 8 ? 1.1 : lag() < 3 ? 1 : video.playbackRate;
     else video.playbackRate = 1;
@@ -341,9 +356,10 @@
 
   /* ---------- Video olayları ---------- */
   video.addEventListener('playing', () => {
-    clearTimeout(P.stallTimer);
+    clearTimeout(P.healthTimer); clearTimeout(P.stallTimer);
     if (!P.started && P.item) {
       P.started = true;
+      P.smart?.mark(P, 'starts');
       const t = P.resumeFrom(P.item);
       if (t && P.item.kind !== 'live') {
         video.currentTime = t;
@@ -356,9 +372,14 @@
   video.addEventListener('waiting', () => {
     if (!P.item) return;
     P.status('Arabelleğe alınıyor…');
-    clearTimeout(P.stallTimer);
+    clearTimeout(P.healthTimer); clearTimeout(P.stallTimer);
     if (P.item.kind !== 'live' || !P.started) return;
     const gen = P.gen;
+    if (P.smart && !video.seeking && !video.paused && !TS.behind) {
+      P.healthTimer = setTimeout(() => {
+        if (gen === P.gen && !video.paused && !video.seeking && video.readyState < 3) P.smart?.mark(P, 'stalls');
+      }, 1000);
+    }
     // 3 sn sonra hâlâ bekliyorsa ve önde arabellek varsa boşluğun ötesine atla
     P.stallTimer = setTimeout(() => {
       if (gen !== P.gen || video.paused || video.readyState >= 3) return;
@@ -371,7 +392,7 @@
       }
       P.stallTimer = setTimeout(() => {
         if (gen === P.gen && !video.paused && video.readyState < 3) P.reconnect();
-      }, P.engine === 'ffmpeg' ? 5000 : 12000);
+      }, P.smart?.list.length > 1 && !TS.behind && !App.recorder.active ? 1500 : P.engine === 'ffmpeg' ? 5000 : 12000);
     }, 3000);
   });
   video.addEventListener('error', () => {
@@ -461,6 +482,7 @@
       vc = mi.videoCodec || ''; ac = mi.audioCodec || '';
       if (st.speed) speed = (st.speed * 8 / 1000).toFixed(1) + ' Mbit/sn';
     }
+    if (P.smart) L.push(...P.smart.info(P));
     L.push(`Kanal:        ${it.name}`);
     L.push(`Motor:        ${ENGINE_NAME[P.engine] || '—'}${P.probeType ? '  (algılanan tür: ' + P.probeType.toUpperCase() + ')' : ''}`);
     L.push(`Bağlantı:     ${App.net.useProxy ? 'yerel sunucu üzerinden' : 'doğrudan'}`);
