@@ -1,6 +1,10 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.8.5', [
+    'Windows canlı yayınlarında bağlantı dalgalanmalarına karşı oynatma öncesi tampon eklenir. Kanal açılışı birkaç saniye uzayabilir.',
+    'Windows FFmpeg canlı yayınlarında otomatik hızlandırma kaldırıldı ve uzun kesintilerde yeniden bağlanma süresi kısaltıldı.',
+  ]],
   ['2.8.4', [
     '🔊 Dizi ve filmlerde ses artık baştan gelir: açmadan önce ses biçimine bakılır, tarayıcının çalamadığı seslerde (AC-3, E-AC-3, DTS) bölüm sessiz başlamadan doğrudan dönüştürülerek açılır',
     'Ses ile görüntü arasındaki kayma giderildi (ileri sarınca ses birkaç saniye önde kalıyordu)',

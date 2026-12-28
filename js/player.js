@@ -158,7 +158,8 @@
           this.started ? this.reconnect() : this.fail();
         });
         m.attachMediaElement(video); m.load();
-        Promise.resolve(m.play()).catch(() => {});
+        if (this.item.kind === 'live') this.bufferLive(m);
+        else Promise.resolve(m.play()).catch(() => {});
       } else if (a.engine === 'hls') {
         const h = (this.hls = new Hls(hlsConfig()));
         h.on(Hls.Events.MANIFEST_PARSED, () => mine() && video.play().catch(() => {}));
@@ -195,6 +196,29 @@
       }
     },
 
+    bufferLive(m) {
+      // Ölçüm ağdaki bayt hızına değil, oynatılabilir saniyelerin birikme hızına dayanır.
+      let first = null, initial = 0;
+      this.bufferTimer = setInterval(() => {
+        if (m !== this.mts || !video.paused) {
+          clearInterval(this.bufferTimer);
+          return;
+        }
+        const b = video.buffered;
+        if (!b.length) return;
+        const now = performance.now();
+        const ahead = b.end(0) - Math.max(video.currentTime, b.start(0));
+        if (first === null) { first = now; initial = ahead; }
+        const elapsed = (now - first) / 1000;
+        const slow = elapsed >= 1 && ahead - initial < elapsed * 0.8;
+        const target = this.retries || slow ? 7 : video.videoHeight >= 1080 ? 5 : 3;
+        this.status('Arabelleğe alınıyor… ' + ahead.toFixed(1) + ' sn');
+        if (ahead < target && elapsed < 8) return;
+        clearInterval(this.bufferTimer);
+        this.note('Başlangıç tamponu: ' + ahead.toFixed(1) + ' sn');
+        Promise.resolve(m.play()).catch(() => {});
+      }, 200);
+    },
     codecError() {
       this.destroyEngine();
       this.status('Bu kanalın ses veya görüntü biçimi bu oynatıcıda desteklenmiyor (ör. AC-3 ses).');
@@ -222,6 +246,7 @@
     },
 
     destroyEngine() {
+      clearInterval(this.bufferTimer);
       clearTimeout(this.stallTimer); clearTimeout(this.reconnectTimer); this.reconnectTimer = null;
       if (this.hls) { this.hls.destroy(); this.hls = null; }
       if (this.mts) { try { this.mts.pause(); this.mts.unload(); this.mts.detachMediaElement(); this.mts.destroy(); } catch {} this.mts = null; }
@@ -305,7 +330,8 @@
   video.addEventListener('pause', () => { if (isLiveItem()) { TS.behind = true; tsUi(); } });
   setInterval(() => {
     if (!isLiveItem() || video.paused) return;
-    if (!TS.behind) video.playbackRate = lag() > 8 ? 1.1 : lag() < 3 ? 1 : video.playbackRate;
+    if (P.engine === 'ffmpeg') { if (video.playbackRate !== 1) video.playbackRate = 1; }
+    else if (!TS.behind) video.playbackRate = lag() > 8 ? 1.1 : lag() < 3 ? 1 : video.playbackRate;
     else video.playbackRate = 1;
     tsUi();
   }, 1000);
@@ -335,7 +361,7 @@
     const gen = P.gen;
     // 3 sn sonra hâlâ bekliyorsa ve önde arabellek varsa boşluğun ötesine atla
     P.stallTimer = setTimeout(() => {
-      if (gen !== P.gen || !video.paused && video.readyState >= 3) return;
+      if (gen !== P.gen || video.paused || video.readyState >= 3) return;
       const b = video.buffered;
       for (let i = 0; i < b.length; i++) {
         if (b.end(i) > video.currentTime + 1 && b.start(i) > video.currentTime - 0.1) {
@@ -343,7 +369,9 @@
           break;
         }
       }
-      P.stallTimer = setTimeout(() => gen === P.gen && P.reconnect(), 12000);
+      P.stallTimer = setTimeout(() => {
+        if (gen === P.gen && !video.paused && video.readyState < 3) P.reconnect();
+      }, P.engine === 'ffmpeg' ? 5000 : 12000);
     }, 3000);
   });
   video.addEventListener('error', () => {
