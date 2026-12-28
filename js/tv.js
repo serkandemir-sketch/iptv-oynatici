@@ -36,13 +36,12 @@
     T.cur = item;
     const more = {};
     for (const f of extras) { try { Object.assign(more, f(item) || {}); } catch {} }
-    const match = item.kind === 'live' && App.smartLive.enabled() ? App.smartLive.index() : null;
     T.nativeOpen = true;
     A.play(JSON.stringify({
       ...more, afr: !!App.prefs.get('afr', false),
       kind: item.kind === 'live' ? 'live' : 'vod', index, ua: ua(), aspect: App.prefs.get('aspect', 'auto'),
       startMs: item.kind === 'live' ? 0 : Math.round(App.player.resumeFrom(item) * 1000),
-      list: list.map((c, i) => ({ name: c.name, url: c.url, alts: [...(c.alts || []), ...(match ? match(c).slice(1).map(v => v.url) : [])], num: Number(c.num) || i + 1, group: c.group || '', now: item.kind === 'live' ? now(c) : '' })),
+      list: list.map((c, i) => ({ name: c.name, url: c.url, alts: c.alts || [], num: Number(c.num) || i + 1, group: c.group || '', now: item.kind === 'live' ? now(c) : '' })),
     }));
   };
 

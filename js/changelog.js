@@ -1,6 +1,9 @@
 /* Sürüm notları: Ayarlar → Sürüm notları bölümünde gösterilir. MIT Lisansı. */
 'use strict';
 App.changelog = [
+  ['2.9.1', [
+    'Android TV’de otomatik kaynak eşleştirme kapatıldı. Kanallar yeniden 2.8.5 sürümündeki yöntemle açılır.',
+  ]],
   ['2.9.0', [
     'Windows FFmpeg canlı yayınlarında sık takılma olursa eşleşen başka bir kaynağa geçilir. Düşük kalitede iki dakika sorunsuz izledikten sonra ilk kalite bir kez daha denenir.',
     'Yayın bilgisi ekranında etkin kaynak ve yerel performans geçmişi gösterilir. Oynatma ayarlarından geçmişi temizleyebilirsiniz.',
